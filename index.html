@@ -668,6 +668,7 @@
       <div style="background:#f0f3f8;border:1.5px solid #93c5fd;border-radius:8px;padding:10px 14px;font-size:13px;color:#2f4f7a;font-weight:600;margin-bottom:12px;">
         🕘 当日朝9時までにご注文ください。訂正が必要な場合はサヴァにご連絡ください。
       </div>
+      <div id="order-guide" style="display:flex;align-items:flex-start;gap:10px;background:#f4f8f2;border:1.5px solid #b9d3b4;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px;color:#2f5a35;line-height:1.6;"></div>
       <div class="notice" id="repeat-notice" style="display:none;">
         📋 この事業所は定期注文が設定されています。変更時は以降の注文に反映するか確認します。
       </div>
@@ -2688,6 +2689,32 @@ function onFacilityChange() {
 }
 function onDateChange() { loadFormData(); }
 
+// 「次にやること」の案内（初めての人でも迷わないように）
+function updateOrderGuide() {
+  const el = document.getElementById('order-guide');
+  if (!el) return;
+  const f = document.getElementById('f-facility').value;
+  const date = document.getElementById('f-date').value;
+  const ex = (f && date) ? getOrders()[date]?.[f] : null;
+  const done = ex && (ex.lunch || ex.dinner);
+  const late = date && date === getTodayStr() && new Date().getHours() >= 9;
+  const past = date && date < getTodayStr();
+  const total = isMorMode && isMorMode() ? null : (nv('ls')+nv('lr')+nv('ll')+nv('ltap')+nv('ds')+nv('dr')+nv('dl')+nv('dtap'));
+  let icon = '👉', msg, warn = false;
+  if (!f)          msg = '<b>① 事業所</b>を選んでください。';
+  else if (!date)  msg = '<b>② 注文日</b>を選んでください。';
+  else if (done)   { icon = '✅'; msg = 'この日は<b>注文済み</b>です。数を変えたいときは、<b>サヴァにお電話</b>ください（サヴァが管理画面で直します）。'; }
+  else if (past)   { icon = '⚠️'; warn = true; msg = '過ぎた日です。入れ忘れた分は<b>サヴァにお電話</b>ください（サヴァが代わりに入力します）。'; }
+  else if (late)   { icon = '⚠️'; warn = true; msg = '今日の<b>9時を過ぎています</b>。先に<b>サヴァへお電話</b>してください。電話のあと、ここから送っても大丈夫です。'; }
+  else if (total === null) msg = '<b>③ メンバー</b>を確認してください（食べない人は「キャンセル」）。そのあと<b>④ 下の「注文する」</b>を押せば完了です。';
+  else if (total === 0) msg = '<b>③ 数</b>を「＋」で入れてください（半盛・普通・大盛）。';
+  else             msg = '<b>④ 下の「注文する」</b>を押せば完了です。';
+  el.style.background = warn ? '#fdf3e7' : '#f4f8f2';
+  el.style.borderColor = warn ? '#e6b98a' : '#b9d3b4';
+  el.style.color = warn ? '#8f4f17' : '#2f5a35';
+  el.innerHTML = `<span style="font-size:18px;line-height:1.3;">${icon}</span><span>${msg}</span>`;
+}
+
 function setFormLocked(locked) {
   ['ls','lr','ll','ds','dr','dl'].forEach(id => {
     document.getElementById(id).disabled = locked;
@@ -2723,9 +2750,10 @@ function loadFormData() {
     const entry = date ? getOrders()[date]?.[f] : null;
     const isLocked = entry && (entry.lunch || entry.dinner);
     setFormLocked(!!isLocked);
+    updateOrderGuide();
     return;
   }
-  if (!f||!date) { setFormLocked(false); return; }
+  if (!f||!date) { setFormLocked(false); updateOrderGuide(); return; }
   const entry = getOrders()[date]?.[f];
   if (entry) {
     fillForm(entry);
@@ -2764,8 +2792,11 @@ function renderMemberOrderForm(f, date) {
     const cancelled = mo.cancelled === true;
     const lSize = mo.lunch !== undefined ? mo.lunch : (m.lunchSize || 'r');
     const dSize = mo.dinner !== undefined ? mo.dinner : (m.dinnerSize || 'r');
-    const dc = m.dinnerCount || 1;
-    const name = esc(dispNames[id] || m.name || id);
+    // 「この日だけ」の個数があれば優先
+    const dc = mo.dinnerCount !== undefined ? mo.dinnerCount : (m.dinnerCount || 1);
+    const lc = mo.lunchCount  !== undefined ? mo.lunchCount  : 1;
+    const dayOnly = mo.dinnerCount !== undefined || mo.lunchCount !== undefined;
+    const name = esc(dispNames[id] || m.name || id) + (dayOnly ? '<span style="font-size:11px;font-weight:700;color:#35598c;background:#e8eef6;border-radius:4px;padding:1px 6px;margin-left:6px;">この日だけ</span>' : '');
 
     if (inactive) {
       const badge = isSusp ? '🏥 一時停止' : isExited ? '退所' : '未入所';
@@ -2779,16 +2810,16 @@ function renderMemberOrderForm(f, date) {
     const lunchCell = servesLunch ? `
       <label style="font-size:12px;color:#6f6a62;display:flex;align-items:center;gap:3px;white-space:nowrap;">
         ☀️<select class="mor-ls" data-mid="${esc(id)}" onchange="calcMorTotals()" style="font-size:12px;padding:3px 4px;border:1px solid #e7e2da;border-radius:5px;" ${cancelled?'disabled':''}>
-          ${['s','r','l'].map(s=>`<option value="${s}" ${lSize===s?'selected':''}>${szLbl[s]}</option>`).join('')}
+          ${['s','r','l'].map(s=>`<option value="${s}" ${lSize===s?'selected':''}>${szLbl[s]}${lc!==1?`×${lc}`:''}</option>`).join('')}
         </select>
       </label>` : '';
     const dinnerCell = servesDinner ? `
       <label style="font-size:12px;color:#6f6a62;display:flex;align-items:center;gap:3px;white-space:nowrap;">
         🌙<select class="mor-ds" data-mid="${esc(id)}" onchange="calcMorTotals()" style="font-size:12px;padding:3px 4px;border:1px solid #e7e2da;border-radius:5px;" ${cancelled?'disabled':''}>
-          ${['s','r','l'].map(s=>`<option value="${s}" ${dSize===s?'selected':''}>${szLbl[s]}${dc>1?`×${dc}`:''}</option>`).join('')}
+          ${['s','r','l'].map(s=>`<option value="${s}" ${dSize===s?'selected':''}>${szLbl[s]}${dc!==1?`×${dc}`:''}</option>`).join('')}
         </select>
       </label>` : '';
-    return `<div class="mor-row" data-mid="${esc(id)}" data-cancelled="${cancelled}" style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #f4f1ec;${cancelledStyle}">
+    return `<div class="mor-row" data-mid="${esc(id)}" data-lc="${lc}" data-dc="${dc}" data-cancelled="${cancelled}" style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #f4f1ec;${cancelledStyle}">
       <span style="flex:1;font-size:14px;font-weight:700;color:#2b2d33;min-width:60px;">${name}</span>
       ${lunchCell}${dinnerCell}
       <button class="mor-cancel-btn" onclick="toggleMorCancel('${esc(f)}','${esc(id)}')" style="font-size:11px;padding:3px 10px;border:1px solid ${cancelled?'#4f7a52':'#e7e2da'};border-radius:5px;background:white;color:${cancelled?'#4f7a52':'#6f6a62'};cursor:pointer;white-space:nowrap;flex-shrink:0;">${cancelled?'戻す':'キャンセル'}</button>
@@ -2835,10 +2866,11 @@ function calcMorTotals() {
   document.querySelectorAll('#member-order-rows .mor-row').forEach(row => {
     if (row.dataset.cancelled === 'true') return;
     const id = row.dataset.mid;
-    const dc = fMembers[id]?.dinnerCount || 1;
+    const dc = row.dataset.dc !== undefined ? parseInt(row.dataset.dc) : (fMembers[id]?.dinnerCount || 1);
+    const lc = row.dataset.lc !== undefined ? parseInt(row.dataset.lc) : 1;
     const lsSel = row.querySelector('.mor-ls');
     const dsSel = row.querySelector('.mor-ds');
-    if (servesLunch  && lsSel) { const v=lsSel.value; if(v==='s')ls++; else if(v==='r')lr++; else if(v==='l')ll++; }
+    if (servesLunch  && lsSel) { const v=lsSel.value; if(v==='s')ls+=lc; else if(v==='r')lr+=lc; else if(v==='l')ll+=lc; }
     if (servesDinner && dsSel) { const v=dsSel.value; if(v==='s')ds+=dc; else if(v==='r')dr+=dc; else if(v==='l')dl+=dc; }
   });
   const lt=ls+lr+ll, dt=ds+dr+dl;
@@ -2860,17 +2892,24 @@ function getMorEntry() {
   const servesDinner = tmplF.serves_dinner !== false;
   const members = {};
   let ls=0,lr=0,ll=0, ds=0,dr=0,dl=0;
+  const date = document.getElementById('f-date').value;
+  const prevOvs = getOrders()[date]?.[f]?.members || {};
   document.querySelectorAll('#member-order-rows .mor-row').forEach(row => {
     const id = row.dataset.mid;
-    const dc = fMembers[id]?.dinnerCount || 1;
+    // 「この日だけ」の個数は消さずに引き継ぐ
+    const keep = {};
+    if (prevOvs[id]?.lunchCount  !== undefined) keep.lunchCount  = prevOvs[id].lunchCount;
+    if (prevOvs[id]?.dinnerCount !== undefined) keep.dinnerCount = prevOvs[id].dinnerCount;
+    const dc = keep.dinnerCount !== undefined ? keep.dinnerCount : (fMembers[id]?.dinnerCount || 1);
+    const lc = keep.lunchCount  !== undefined ? keep.lunchCount  : 1;
     if (row.dataset.cancelled === 'true') {
-      members[id] = { cancelled: true };
+      members[id] = { ...keep, cancelled: true };
       return;
     }
     const lsVal = servesLunch  ? (row.querySelector('.mor-ls')?.value || 'r') : '';
     const dsVal = servesDinner ? (row.querySelector('.mor-ds')?.value || 'r') : '';
-    members[id] = { ...(servesLunch?{lunch:lsVal}:{}), ...(servesDinner?{dinner:dsVal}:{}) };
-    if(servesLunch)  { if(lsVal==='s')ls++; else if(lsVal==='r')lr++; else if(lsVal==='l')ll++; }
+    members[id] = { ...keep, ...(servesLunch?{lunch:lsVal}:{}), ...(servesDinner?{dinner:dsVal}:{}) };
+    if(servesLunch)  { if(lsVal==='s')ls+=lc; else if(lsVal==='r')lr+=lc; else if(lsVal==='l')ll+=lc; }
     if(servesDinner) { if(dsVal==='s')ds+=dc; else if(dsVal==='r')dr+=dc; else if(dsVal==='l')dl+=dc; }
   });
   return { lunch:{s:ls,r:lr,l:ll}, dinner:{s:ds,r:dr,l:dl}, members };
@@ -3029,6 +3068,7 @@ function adj(id, delta) {
   calcTotals();
 }
 function calcTotals() {
+  updateOrderGuide();
   if (isMorMode()) { calcMorTotals(); return; }
   const lt=nv('ls')+nv('lr')+nv('ll')+nv('ltap'), dt=nv('ds')+nv('dr')+nv('dl')+nv('dtap');
   document.getElementById('lunch-total-lbl').textContent  = lt ? `合計 ${lt} 食` : '';
@@ -3075,7 +3115,8 @@ function submitOrder() {
   const f=document.getElementById('f-facility').value, date=document.getElementById('f-date').value;
   if (!f)    { toast('事業所を選択してください','ng'); return; }
   if (!date) { toast('日付を選択してください','ng');   return; }
-  if (getOrders()[date]?.[f]) { toast('この事業所・日付はすでに注文済みです','ng'); return; }
+  const ex = getOrders()[date]?.[f];
+  if (ex && (ex.lunch || ex.dinner)) { toast('この事業所・日付はすでに注文済みです。変更はサヴァへお電話ください','ng'); return; }
   if (nv('ltr') > nv('ls')+nv('lr')+nv('ll')+nv('ltap') || nv('dtr') > nv('ds')+nv('dr')+nv('dl')+nv('dtap')) { toast('体験利用の数が、注文数より多くなっています','ng'); return; }
   // メンバー別フォームモード → モーダルなしで当日のみ保存
   if (isMorMode()) {
@@ -3111,9 +3152,12 @@ function saveEntry(f, date, entry, updateTemplate) {
     const t=getTemplates(); t[f]={...t[f], lunch:{...entry.lunch}, dinner:{...entry.dinner}}; saveTemplates(t);
     renderSettings();
   }
-  toast('注文を送信しました ✓','ok');
+  toast('注文を送信しました ✓　変更があるときはサヴァへお電話ください','ok');
+  if (date === getTodayStr() && new Date().getHours() >= 9 && !adminUnlocked)
+    notifySlack(`🍱【9時以降の注文】${f}（${fmtDate(date)}）が届きました。調理表を確認してください`);
   renderHistory();
   renderAdmin();
+  updateOrderGuide();
 }
 
 // ── 管理画面 ─────────────────────────────────────────────
@@ -3423,7 +3467,8 @@ function renderAdmin() {
         const memberInactive = isSuspMember || isExited || isNotEntered;
         const lSize = (cancelled||memberInactive) ? null : (ov.lunch  !== undefined ? ov.lunch  : m.lunchSize  || '');
         const dSize = (cancelled||memberInactive) ? null : (ov.dinner !== undefined ? ov.dinner : m.dinnerSize || '');
-        const dc = m.dinnerCount || 1;
+        const dc = ov.dinnerCount !== undefined ? ov.dinnerCount : (m.dinnerCount || 1);
+        const lcAdm = ov.lunchCount !== undefined ? ov.lunchCount : 1;
         const sizeLabel = { s:'半盛', r:'普通', l:'大盛' };
         const inactiveStyle = (cancelled||memberInactive) ? 'opacity:0.4;text-decoration:line-through;' : '';
         const disp = m.name || m.id;
@@ -3440,7 +3485,8 @@ function renderAdmin() {
         const showCancel = !memberInactive && !isExited && !isNotEntered;
         return `<div style="display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:${(cancelled||memberInactive)?'#faf8f5':'white'};margin-bottom:3px;${inactiveStyle}">
           <span style="font-size:13px;font-weight:700;color:#2b2d33;min-width:80px;">${esc(disp)}</span>
-          ${lSize?`<span style="font-size:12px;color:#6f6a62;">☀️ ${sizeLabel[lSize]||lSize}</span>`:''}
+          ${lSize?`<span style="font-size:12px;color:#6f6a62;">☀️ ${sizeLabel[lSize]||lSize}${lcAdm!==1?`×${lcAdm}`:''}</span>`:''}
+          ${(ov.lunchCount!==undefined||ov.dinnerCount!==undefined)?'<span style="font-size:11px;font-weight:700;color:#35598c;background:#e8eef6;border-radius:4px;padding:1px 6px;">この日だけ</span>':''}
           <span style="font-size:12px;color:#6f6a62;">${dLabel}</span>
           ${statusBadge}
           ${showCancel?`<button onclick="toggleMemberCancel('${esc(f)}','${date}','${esc(m.id)}')" style="margin-left:auto;font-size:11px;padding:2px 8px;border:1px solid ${cancelled?'#4f7a52':'#e7e2da'};border-radius:5px;background:white;color:${cancelled?'#4f7a52':'#6f6a62'};cursor:pointer;font-weight:600;">${cancelled?'戻す':'キャンセル'}</button>`:'<span style="margin-left:auto;"></span>'}
@@ -3521,7 +3567,12 @@ function renderAdmin() {
       </tr>
     </thead>
     <tbody>${rows}${poRow}${noOrderFacs.length ? `<tr class="no-order-row" style="opacity:0.6;">
-      <td colspan="10" style="text-align:left;font-size:12px;color:var(--muted);padding:8px 12px;">💤 注文なし：${noOrderFacs.map(esc).join('・')}</td>
+      <td colspan="10" style="text-align:left;font-size:12px;color:var(--muted);padding:8px 12px;">
+        <div style="position:sticky;left:12px;max-width:calc(100vw - 90px);">
+        <div style="margin-bottom:6px;">💤 注文なし：電話などで注文を受けたら、事業所を押して代わりに入力できます</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${noOrderFacs.map(nf => `<button onclick="openCorrection('${esc(nf)}','${date}')" style="font-size:12px;padding:5px 10px;border:1.5px dashed #b9c6d8;border-radius:8px;background:white;color:#35598c;cursor:pointer;font-weight:700;font-family:inherit;">＋ ${esc(nf)}</button>`).join('')}</div>
+        </div>
+      </td>
     </tr>` : ''}</tbody>
     <tfoot><tr>
       <td style="text-align:left;">合計</td>
@@ -3578,10 +3629,60 @@ function buildDisplayNames(fMembers) {
   return nameMap;
 }
 
+// ── この日だけ数を変える（メンバー別） ───────────────────────
+// orders/{date}/{f}/members/{id} に lunchCount / dinnerCount を入れる
+function memberDayCountList(f, id) {
+  const today = getTodayStr(), orders = getOrders();
+  const items = [];
+  Object.keys(orders).filter(d => d >= today).sort().forEach(d => {
+    const ov = orders[d]?.[f]?.members?.[id];
+    if (!ov) return;
+    [['lunch','☀️ 昼'],['dinner','🌙 夕']].forEach(([meal, lbl]) => {
+      const n = ov[meal + 'Count'];
+      if (n === undefined) return;
+      items.push(`<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+        <span style="font-size:12px;flex:1;background:#f3f4f6;padding:4px 8px;border-radius:5px;">${fmtDate(d)}　${lbl} ${n ? `${n}つ` : 'なし'}</span>
+        <button onclick="clearMemberDayCount('${f}','${id}','${d}','${meal}')" style="font-size:12px;padding:4px 10px;border:1.5px solid #ecc9c2;border-radius:6px;background:white;cursor:pointer;color:#b8473a;font-family:inherit;">✕ 取り消す</button>
+      </div>`);
+    });
+  });
+  return items.join('');
+}
+function writeMemberDayOv(f, id, date, patch) {
+  const orders = getOrders();
+  if (!orders[date]) orders[date] = {};
+  const entry = orders[date][f] || {};
+  const cur = { ...((entry.members || {})[id] || {}) };
+  Object.entries(patch).forEach(([k, v]) => { if (v === undefined) delete cur[k]; else cur[k] = v; });
+  orders[date][f] = { ...entry, members: { ...(entry.members || {}), [id]: cur } };
+  dbRef('orders/' + date + '/' + f + '/members/' + id).set(Object.keys(cur).length ? cur : null);
+}
+function setMemberDayCount(f, id) {
+  const date = document.getElementById(`dcd-${f}-${id}`).value;
+  const meal = document.getElementById(`dcm-${f}-${id}`).value;
+  const n    = parseInt(document.getElementById(`dcn-${f}-${id}`).value);
+  if (!date) { toast('① 日付を選んでください', 'ng'); return; }
+  if (isPersonalDateLocked(date) && !adminUnlocked) { toast(LOCK_MSG, 'ng'); return; }
+  const name = getMembers()[f]?.[id]?.name || '';
+  writeMemberDayOv(f, id, date, { [meal + 'Count']: n });
+  const mj = meal === 'lunch' ? '昼食' : '夕食';
+  notifyTmplChange(f, `🍱 ${name}：${fmtDate(date)} の${mj}だけ ${n ? `${n}つ` : 'なし'} にしました`);
+  toast(`${name}：${fmtDate(date)} の${mj}を ${n ? `${n}つ` : 'なし'} にしました ✓　元に戻すときは下の「✕ 取り消す」`, 'ok');
+  renderSettings(); renderAdmin();
+}
+function clearMemberDayCount(f, id, date, meal) {
+  if (isPersonalDateLocked(date) && !adminUnlocked) { toast(LOCK_MSG, 'ng'); return; }
+  const name = getMembers()[f]?.[id]?.name || '';
+  writeMemberDayOv(f, id, date, { [meal + 'Count']: undefined });
+  notifyTmplChange(f, `🍱 ${name}：${fmtDate(date)} の${meal === 'lunch' ? '昼食' : '夕食'}の「この日だけ」を取り消しました`);
+  toast('取り消して、いつもの数に戻しました ✓', 'ok');
+  renderSettings(); renderAdmin();
+}
+
 function toggleMemberCancel(f, date, memberId) {
-  // 当日9時以降はブロック
+  // 当日9時以降はブロック（管理画面＝電話で受けたサヴァは除く）
   const today = getTodayStr();
-  if (date === today) {
+  if (date === today && !adminUnlocked) {
     const h = new Date().getHours();
     if (h >= 9) {
       toast(LOCK_MSG, 'ng');
@@ -3785,11 +3886,16 @@ function updateMemberSize(f, id, meal, val) {
 // ── 訂正モーダル ──────────────────────────────────────────
 function openCorrection(f, date) {
   correctCtx={f, date};
-  document.getElementById('mc-title').textContent = `訂正：${f}`;
-  document.getElementById('mc-sub').textContent   = fmtDate(date);
+  const fd = getFacilityDay(f, date);
+  const hasOrder = !!fd;
+  document.getElementById('mc-title').textContent = hasOrder ? `訂正：${f}` : `代わりに入力：${f}`;
+  document.getElementById('mc-sub').textContent   = fmtDate(date) + (hasOrder
+    ? '　→ 正しい数に直して「保存」を押してください'
+    : '　→ 電話で聞いた数を入れて「保存」を押してください');
 
   const orders=getOrders(), tmpls=getTemplates();
-  const entry=orders[date]?.[f] || (REPEAT_SET.has(f) ? tmpls[f] : null) || {};
+  // 今の実際の数（GHはメンバーから計算した数）から始める
+  const entry = fd || orders[date]?.[f] || (REPEAT_SET.has(f) ? tmpls[f] : null) || {};
 
   document.getElementById('mc-ls').value = entry.lunch?.s  ||0;
   document.getElementById('mc-lr').value = entry.lunch?.r  ||0;
@@ -3857,6 +3963,21 @@ function getAllItems(facFlt, fromFlt, toFlt) {
   const from = fromFlt || shift(-60);
   const to   = toFlt   || shift(14);
   return getEffectiveItems(from, to).filter(i => !facFlt || i.f === facFlt);
+}
+
+// その日だけ数を変えたメンバー（例：「田中 夕×2」）。訂正した日は数を直接使うので出さない
+function getMembersDayCountForDate(f, date) {
+  if (!isMemberManaged(f)) return [];
+  const ent = getOrders()[date]?.[f];
+  if (!ent || ent.corrected) return [];
+  const ms = getMembers()[f] || {};
+  return Object.entries(ent.members || {}).flatMap(([id, ov]) => {
+    const m = ms[id]; if (!m || ov.cancelled) return [];
+    const p = [];
+    if (ov.lunchCount  !== undefined) p.push(`昼×${ov.lunchCount}`);
+    if (ov.dinnerCount !== undefined) p.push(`夕×${ov.dinnerCount}`);
+    return p.length ? [`${(m.name || id).split(/\s/)[0]} ${p.join('・')}`] : [];
+  });
 }
 
 // その日に食べないメンバー（一時停止・当日キャンセル）の名前
@@ -3933,10 +4054,12 @@ function renderHistory() {
     const tmplBadge=item._fromTemplate?`<span class="badge" style="margin-left:8px;background:#e3edf3;color:#3b6a8c;">定期</span>`:'';
     const off=getMembersOffForDate(item.f,item.date);
     const offNote=off.length?`<div style="font-size:12px;color:#b8473a;margin-top:4px;">休み：${off.map(esc).join('、')}</div>`:'';
+    const chg=getMembersDayCountForDate(item.f,item.date);
+    const chgNote=chg.length?`<div style="font-size:12px;color:#35598c;margin-top:4px;">この日だけ：${chg.map(esc).join('、')}</div>`:'';
     if (!lt && !dt && !off.length) return '';
     return `<div class="hist-item">
       <div class="hist-header"><div class="hist-facility">${item.f}${tmplBadge}${corrBadge}</div><div class="hist-date">${fmtDate(item.date)}</div></div>
-      <div class="hist-tags">${lTag}${dTag}</div>${offNote}${aNote}
+      <div class="hist-tags">${lTag}${dTag}</div>${offNote}${chgNote}${aNote}
     </div>`;
   }).join('') + poHtml;
 }
@@ -4081,11 +4204,12 @@ function renderMonthly() {
           if (!dSize) {
             return `<td style="text-align:center;color:var(--muted);font-size:12px;">−</td>`;
           }
-          const dc = mem.dinnerCount || 1;
+          const dayOnly = mo?.dinnerCount !== undefined;
+          const dc = dayOnly ? mo.dinnerCount : (getMemberSizeForDate(mem, date).dinnerCount || 1);
           totals[id].dinner += dc;
           const sizeLabel = {s:'小',r:'普',l:'大'};
-          const dcBadge = dc > 1 ? `<sup style="font-size:10px;">×${dc}</sup>` : '';
-          return `<td style="text-align:center;font-size:12px;color:#6d5ba8;font-weight:600;">🌙${sizeLabel[dSize]||dSize}${dcBadge}</td>`;
+          const dcBadge = dc !== 1 ? `<sup style="font-size:10px;">×${dc}</sup>` : '';
+          return `<td style="text-align:center;font-size:12px;color:#6d5ba8;font-weight:600;${dayOnly?'background:#e8eef6;':''}" ${dayOnly?'title="この日だけ"':''}>🌙${sizeLabel[dSize]||dSize}${dcBadge}${dayOnly?'<div style="font-size:9px;color:#35598c;">この日だけ</div>':''}</td>`;
         }).join('');
         return `<tr>
           <td>${date}（${DAYS_JP[dt.getDay()]}）</td>
@@ -4446,9 +4570,10 @@ function exportCSV() {
           if (!effItem || (!lT(effItem) && !dT(effItem))) return '"−"';
           const dSize = (mo?.dinner !== undefined) ? mo.dinner : (mem.dinnerSize || '');
           if (!dSize) return '"−"';
-          const dc = mem.dinnerCount || 1;
+          const dayOnly = mo?.dinnerCount !== undefined;
+          const dc = dayOnly ? mo.dinnerCount : (getMemberSizeForDate(mem, date).dinnerCount || 1);
           totals[id].dinner += dc;
-          return `"🌙${sizeLabel[dSize]||dSize}${dc>1?'×'+dc:''}"`;
+          return `"🌙${sizeLabel[dSize]||dSize}${dc!==1?'×'+dc:''}${dayOnly?'（この日だけ）':''}"`;
         });
         csvBlocks.push([`"${date}(${DAYS_JP[dt.getDay()]})"`, ...cells].join(','));
       });
@@ -4772,6 +4897,20 @@ function renderSettings() {
           ${suspList}
           <div style="font-size:10px;color:var(--muted);margin-top:4px;">終了日を省略すると1日のみ停止</div>
           <hr style="border:none;border-top:1px solid var(--border);margin:10px 0 8px;">
+          <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;">この日だけ数を変える</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px;">例：お客さんが来るので、この日の夕食だけ2つ。①日付 ②昼か夕 ③数 を選んで「登録」</div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+            <input type="date" id="dcd-${f}-${id}" min="${firstEditableDate()}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
+            <select id="dcm-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
+              ${servesDinner ? '<option value="dinner">🌙 夕食</option>' : ''}${servesLunch ? '<option value="lunch">☀️ 昼食</option>' : ''}
+            </select>
+            <select id="dcn-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
+              <option value="2">2つ</option><option value="3">3つ</option><option value="1">1つ</option><option value="0">0（この食事だけなし）</option>
+            </select>
+            <button onclick="setMemberDayCount('${f}','${id}')" style="font-size:12px;padding:4px 10px;border:1.5px solid var(--border);border-radius:6px;background:none;cursor:pointer;">登録</button>
+          </div>
+          ${memberDayCountList(f, id)}
+          <hr style="border:none;border-top:1px solid var(--border);margin:10px 0 8px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:12px;color:#b8473a;">退所日</span>
             <input type="date" id="exitdate-${f}-${id}" value="${firstEditableDate()}" min="${firstEditableDate()}" style="border:1.5px solid #ecc9c2;border-radius:6px;padding:4px 8px;font-size:12px;">
@@ -4909,6 +5048,10 @@ function getFacilityDay(f, date) {
     const isFacSusp = (tmpl.suspensions || []).some(s => date >= s.from && date <= s.to);
     scheduled = days.includes(dow) && !isFacSusp;
   }
+  if (isMemberManaged(f) && hasEntry && ent.corrected) {
+    // 管理画面で訂正・代わりに入力した日は、入力した数をそのまま使う
+    return { ...(tmpl || {}), ...ent, _trial: ent.trial || null, _type: 'override', _corrected: true };
+  }
   if (isMemberManaged(f)) {
     if (!scheduled && !hasEntry) return null;
     const ovs = ent?.members || {};
@@ -4953,11 +5096,13 @@ function calcMemberTotals(f, paused, forDate, ovs) {
     const ov = (ovs || {})[id] || {};
     const ls = (ov.lunch  !== undefined ? ov.lunch  : sz.lunchSize)  || '';
     const ds = (ov.dinner !== undefined ? ov.dinner : sz.dinnerSize) || '';
-    const dc = sz.dinnerCount || 1;
-    if (servesLunch  && ls && totals.lunch[ls]  !== undefined) totals.lunch[ls]++;
+    // 「この日だけ」の個数（ov.lunchCount / ov.dinnerCount）があれば優先
+    const dc = ov.dinnerCount !== undefined ? ov.dinnerCount : (sz.dinnerCount || 1);
+    const lc = ov.lunchCount  !== undefined ? ov.lunchCount  : 1;
+    if (servesLunch  && ls && totals.lunch[ls]  !== undefined) totals.lunch[ls] += lc;
     if (servesDinner && ds && totals.dinner[ds] !== undefined) totals.dinner[ds] += dc;
     if (m.kizami) {
-      if (servesLunch  && ls && totals.kizami.lunch[ls]  !== undefined) totals.kizami.lunch[ls]++;
+      if (servesLunch  && ls && totals.kizami.lunch[ls]  !== undefined) totals.kizami.lunch[ls] += lc;
       if (servesDinner && ds && totals.kizami.dinner[ds] !== undefined) totals.kizami.dinner[ds] += dc;
     }
     if (m.allergy?.enabled && m.allergy?.detail) {
@@ -4965,15 +5110,15 @@ function calcMemberTotals(f, paused, forDate, ovs) {
         lunch: servesLunch ? ls : '', dinner: servesDinner ? ds : '', dc });
     }
     if (m.trial) {
-      if (servesLunch  && ls) totals.trial.lunch++;
+      if (servesLunch  && ls) totals.trial.lunch += lc;
       if (servesDinner && ds) totals.trial.dinner += dc;
     }
     // サイズ欄の下に出す印（同じ人の刻み＋アレルギーは「刻+魚」とまとめる）
     const alg = (m.allergy?.enabled && m.allergy?.detail) ? m.allergy.detail : '';
     const tag = m.kizami && alg ? `刻+${alg}` : m.kizami ? '刻み' : alg;
     if (tag) {
-      if (servesLunch  && ls) totals.tags.lunch[ls][tag]  = (totals.tags.lunch[ls][tag]  || 0) + 1;
-      if (servesDinner && ds) totals.tags.dinner[ds][tag] = (totals.tags.dinner[ds][tag] || 0) + dc;
+      if (servesLunch  && ls && lc) totals.tags.lunch[ls][tag]  = (totals.tags.lunch[ls][tag]  || 0) + lc;
+      if (servesDinner && ds && dc) totals.tags.dinner[ds][tag] = (totals.tags.dinner[ds][tag] || 0) + dc;
     }
   });
   return totals;
@@ -5433,7 +5578,9 @@ function getMemberBilling(f, ym) {
         if (!on) return;
         const size = (ov[meal] !== undefined ? ov[meal] : (meal === 'lunch' ? sz.lunchSize : sz.dinnerSize)) || '';
         if (!size) return;
-        const qty = meal === 'dinner' ? (sz.dinnerCount || 1) : 1;
+        // 「この日だけ」の個数があれば優先
+        const qty = ov[meal + 'Count'] !== undefined ? ov[meal + 'Count'] : (meal === 'dinner' ? (sz.dinnerCount || 1) : 1);
+        if (!qty) return;
         const tap = isTapper(f, meal), miso = isMiso(f, meal) ? misoP : 0;
         const unit = (tap ? (getPrice(meal, 'tapper') || 0) : (getPrice(meal, size) || 0)) + miso;
         const label = `${ml}・${tap ? 'タッパー' : SZ[size]}${miso ? '（味噌汁付）' : ''}`;
