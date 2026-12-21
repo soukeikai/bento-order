@@ -618,6 +618,46 @@
   body.is-printing tr.has-allergy .td-name { border-left: 3px solid #b8473a !important; }
   body.is-printing #personal-orders-section td, body.is-printing #personal-orders-section th { padding: 3px 8px !important; font-size: 9pt !important; }
   body.is-printing #personal-orders-section tr > :last-child { display: none !important; }
+    /* ── 定期注文の変更：カレンダーで1つずつ（tw-） ── */
+    .tw-open { font-size:13px; font-weight:700; padding:9px 12px; min-height:42px; border:1.5px solid #35598c; border-radius:10px; background:#fff; color:#35598c; cursor:pointer; flex-shrink:0; font-family:inherit; }
+    .tw-open:hover { background:#e3e9f3; }
+    .tw-back { position:fixed; inset:0; z-index:310; background:rgba(38,34,28,.45); display:none; align-items:center; justify-content:center; padding:14px; }
+    .tw-back.show { display:flex; }
+    .tw-box { background:#fff; width:100%; max-width:460px; max-height:94vh; overflow-y:auto; border-radius:20px; padding:16px 18px 20px; color:#2b2d33; }
+    .tw-box button { font-family:inherit; cursor:pointer; }
+    .tw-top { display:flex; align-items:center; justify-content:space-between; min-height:40px; }
+    .tw-link { border:none; background:none; color:#35598c; font-size:15px; font-weight:700; padding:10px 4px; min-height:42px; }
+    .tw-who { font-size:14px; color:#6f6a62; margin-top:4px; }
+    .tw-q { font-size:22px; font-weight:800; line-height:1.45; margin:2px 0 4px; outline:none; }
+    .tw-note { font-size:14px; color:#6f6a62; line-height:1.7; margin-bottom:12px; }
+    .tw-mon { display:flex; align-items:center; justify-content:space-between; margin:8px 0 6px; font-size:17px; font-weight:800; }
+    .tw-mon button { border:1.5px solid #e7e2da; background:#fff; border-radius:10px; min-width:76px; min-height:42px; font-size:14px; font-weight:700; color:#2b2d33; }
+    .tw-mon button:disabled { opacity:.3; cursor:default; }
+    .tw-cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+    .tw-dow { text-align:center; font-size:12px; font-weight:700; color:#6f6a62; padding:2px 0; }
+    .tw-d { min-height:58px; border:1.5px solid #cfdaea; background:#eef3fa; border-radius:10px; padding:5px 0 4px; display:flex; flex-direction:column; align-items:center; gap:2px; color:#2b2d33; }
+    .tw-d b { font-size:16px; line-height:1.2; }
+    .tw-d span { font-size:12px; line-height:1.25; font-weight:700; color:#35598c; white-space:nowrap; }
+    .tw-d:hover { border-color:#35598c; }
+    .tw-d.off { background:#fbeeea; border-color:#e9c6be; } .tw-d.off span { color:#b8473a; }
+    .tw-d.chg { background:#fdf3df; border-color:#e6c98f; } .tw-d.chg span { color:#8a5a12; }
+    .tw-d.none { background:#fff; border-color:#eee9e1; } .tw-d.none span { color:#8b8478; }
+    .tw-d.lock { opacity:.42; }
+    .tw-d.sel { border:3px solid #35598c; }
+    .tw-key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; color:#58534b; margin:10px 0 4px; }
+    .tw-key i { display:inline-block; width:13px; height:13px; border-radius:4px; margin-right:5px; vertical-align:-2px; border:1.5px solid; }
+    .tw-btns { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+    .tw-b { width:100%; min-height:60px; border:1.5px solid #d9d3c8; border-radius:14px; background:#fff; font-size:18px; font-weight:700; color:#2b2d33; padding:10px 16px; text-align:left; line-height:1.4; }
+    .tw-b small { display:block; font-size:13px; font-weight:500; color:#6f6a62; }
+    .tw-b:hover { border-color:#35598c; background:#f6f9fd; }
+    .tw-b.go { background:#35598c; border-color:#35598c; color:#fff; text-align:center; }
+    .tw-b.go.red { background:#b8473a; border-color:#b8473a; }
+    .tw-b.sub { text-align:center; min-height:50px; font-size:16px; color:#58534b; }
+    .tw-sum { border:1.5px solid #cfdaea; background:#f3f7fc; border-radius:14px; padding:14px 16px; margin-top:10px; font-size:19px; font-weight:800; line-height:1.6; }
+    .tw-sum small { display:block; font-size:14px; font-weight:500; color:#58534b; }
+    .tw-foot { border-top:1px solid #e7e2da; margin-top:14px; padding-top:6px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; }
+    .tw-ok { background:#e4efe3; color:#33593a; border-radius:12px; padding:11px 14px; font-size:15px; font-weight:700; line-height:1.6; margin:6px 0 8px; }
+    .tw-box button:focus-visible, .tw-open:focus-visible { outline:3px solid #f0b35a; outline-offset:2px; }
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
@@ -1154,7 +1194,7 @@
       <div class="setting-intro">
         📋 <strong id="repeat-fac-names"></strong> は変更がない限り毎日同じ数量が自動で反映されます。<br>
         ・<strong>注文曜日</strong>を設定すると、その曜日のみ管理画面に自動反映されます。<br>
-        ・GHなどメンバー管理の事業所はメンバーの追加・変更・一時停止もここから行えます。
+        ・GHなどメンバー管理の事業所はメンバーの追加・お休み・サイズや数の変更もここから行えます。
       </div>
       <div class="setting-grid" id="setting-grid"></div>
     </div>
@@ -1248,29 +1288,44 @@
         <div style="display:flex;flex-direction:column;gap:10px;">
 
           <details style="border:1px solid var(--border);border-radius:10px;overflow:hidden;">
-            <summary style="padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--surface);">🏥 外泊・外出・入院で一時的に止めるとき</summary>
+            <summary style="padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--surface);">🏥 外泊・外出・入院でお休みするとき</summary>
             <div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.8;border-top:1px solid var(--border);">
               <ol style="padding-left:18px;margin:0;">
-                <li>「定期注文フォーム」を開く</li>
-                <li>お休みする人の「変更▼」を押す</li>
-                <li>「一時停止」で理由（外泊・外出・入院・その他）を選ぶ</li>
-                <li>お休みの最初の日と最後の日を入れる（1日だけなら最後の日は空欄でOK）</li>
-                <li>「登録」を押す → 名前に🏥マークが付きます</li>
+                <li>「定期注文フォーム」を開き、お休みする人の「お休み・数を変える」を押す</li>
+                <li>「この日だけ」を押して、カレンダーでお休みの最初の日を押す</li>
+                <li>「休む」を押して、理由を選ぶ</li>
+                <li>1日だけなら「1日だけ」。続くときは「何日か続ける」を押して、最後の日を押す</li>
+                <li>内容を確かめて「登録する」を押す → カレンダーに「休み」と出ます</li>
               </ol>
-              <div style="margin-top:8px;background:#f0f3f8;border-radius:7px;padding:8px 12px;font-size:12px;">停止期間中はその方の分が注文数から外れます。解除は一覧の「✕」から（すでに過ぎた日の分は記録として残ります）。</div>
+              <div style="margin-top:8px;background:#f0f3f8;border-radius:7px;padding:8px 12px;font-size:12px;">お休みの日は、その方の分が注文数から外れます。やめるときは、カレンダーで「休み」の日を押すと「この日だけ食べる」「お休みを全部やめる」が選べます（過ぎた日の分は記録として残ります）。</div>
               <div style="margin-top:6px;background:#f8ead2;border-radius:7px;padding:8px 12px;font-size:12px;">⏰ 当日9時以降・過去の日からは止められません。9時以降の変更はサヴァへお電話ください。</div>
             </div>
           </details>
 
           <details style="border:1px solid var(--border);border-radius:10px;overflow:hidden;">
-            <summary style="padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--surface);">🍱 サイズ・食数を変えるとき</summary>
+            <summary style="padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--surface);">📅 その日だけ、サイズ・数を変えるとき</summary>
             <div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.8;border-top:1px solid var(--border);">
               <ol style="padding-left:18px;margin:0;">
-                <li>「定期注文フォーム」を開く</li>
-                <li>該当メンバーの「変更▼」を押す</li>
-                <li>夕食のサイズ（半盛・普通・大盛）と個数を選ぶ（選んだ時点で保存されます）</li>
+                <li>「定期注文フォーム」を開き、その人の「お休み・数を変える」を押す</li>
+                <li>「この日だけ」を押して、カレンダーで変えたい日を押す</li>
+                <li>「増やす・減らす」か「サイズを変える」を押して、数やサイズを選ぶ</li>
+                <li>「1日だけ」か「何日か続ける」を選ぶ</li>
+                <li>内容を確かめて「登録する」を押す</li>
               </ol>
-              <div style="margin-top:8px;background:#f0f3f8;border-radius:7px;padding:8px 12px;font-size:12px;">明日の分から新しいサイズになります（朝9時前に変えた場合は今日の分から）。</div>
+              <div style="margin-top:8px;background:#f0f3f8;border-radius:7px;padding:8px 12px;font-size:12px;">変えた日は、カレンダーで黄色になります。もう一度押すと「いつもの注文に戻す」が選べます。</div>
+            </div>
+          </details>
+
+          <details style="border:1px solid var(--border);border-radius:10px;overflow:hidden;">
+            <summary style="padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--surface);">🍱 サイズ・数を、ずっと変えるとき</summary>
+            <div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.8;border-top:1px solid var(--border);">
+              <ol style="padding-left:18px;margin:0;">
+                <li>「定期注文フォーム」を開き、その人の「お休み・数を変える」を押す</li>
+                <li>「これからずっと」を押す</li>
+                <li>「夕食のサイズ」か「夕食の数」を選び、新しいサイズや数を押す</li>
+                <li>内容を確かめて「登録する」を押す</li>
+              </ol>
+              <div style="margin-top:8px;background:#f0f3f8;border-radius:7px;padding:8px 12px;font-size:12px;">明日の分から、ずっと新しい内容になります（朝9時前に変えた場合は今日の分から）。</div>
             </div>
           </details>
 
@@ -1290,9 +1345,10 @@
             <summary style="padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--surface);">🚪 退所するとき</summary>
             <div style="padding:12px 14px;font-size:13px;color:var(--muted);line-height:1.8;border-top:1px solid var(--border);">
               <ol style="padding-left:18px;margin:0;">
-                <li>「定期注文フォーム」を開く</li>
-                <li>該当メンバーの「変更▼」を押す</li>
-                <li>退所日を入力して「退所する」を押す</li>
+                <li>「定期注文フォーム」を開き、その人の「お休み・数を変える」を押す</li>
+                <li>下の「退所など」→「退所する」を押す</li>
+                <li>カレンダーで退所する日を押す</li>
+                <li>内容を確かめて「退所にする」を押す</li>
               </ol>
               <div style="margin-top:8px;background:#f0f3f8;border-radius:7px;padding:8px 12px;font-size:12px;">退所日から注文数に入らなくなります（退所日の分も作りません）。再入所は「退所済み」欄の「再入所」から。</div>
             </div>
@@ -1512,28 +1568,17 @@
   function mkGhMember(m) {
     const sLabel = {s:'半盛',r:'普通',l:'大盛'};
     const sb = m.susp ? `<span style="font-size:9px;color:#b8473a;background:#f6e1dc;padding:1px 4px;border-radius:4px;margin-left:3px;">🏥${m.susp}</span>` : '';
-    const btn = _tapWrap(`<button style="font-size:9px;padding:3px 7px;border-radius:5px;background:white;color:#58534b;border:1px solid #d6cfc4;font-weight:700;">変更▼</button>`, m.tap);
+    const btn = _tapWrap(`<button style="font-size:9px;padding:3px 7px;border-radius:5px;background:white;color:#58534b;border:1px solid #d6cfc4;font-weight:700;">お休み・数を変える</button>`, m.tap);
     let panel = '';
     if (m.open) {
-      const hl = (k) => m.hl === k ? 'outline:2px solid #35598c;outline-offset:1px;' : '';
-      panel = `<div style="margin-top:5px;background:#faf8f5;border:1px solid #e7e2da;border-radius:7px;padding:6px 7px;font-size:9.5px;color:#58534b;">
-        <div style="font-weight:700;margin-bottom:3px;">サイズ・食数</div>
-        <div style="display:flex;gap:4px;align-items:center;margin-bottom:5px;">🌙夕食
-          <span style="border:1px solid #d6cfc4;border-radius:4px;padding:1px 6px;background:white;${hl('size')}">${sLabel[m.newSize||m.size]} ▾</span>
-          <span style="border:1px solid #d6cfc4;border-radius:4px;padding:1px 6px;background:white;">×1 ▾</span>
-        </div>
-        <div style="font-weight:700;margin-bottom:3px;">一時停止（お休み）</div>
-        <div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">
-          <span style="border:1px solid #d6cfc4;border-radius:4px;padding:1px 5px;background:white;${hl('reason')}">${m.reason||'外泊'} ▾</span>
-          <span style="border:1px solid #d6cfc4;border-radius:4px;padding:1px 5px;background:white;${hl('date')}">${m.from||'年/月/日'}</span>〜
-          <span style="border:1px solid #d6cfc4;border-radius:4px;padding:1px 5px;background:white;${hl('date')}">${m.to||'年/月/日'}</span>
-          ${_tapWrap(`<button style="font-size:9px;padding:2px 7px;border-radius:4px;background:white;border:1px solid #d6cfc4;font-weight:700;">登録</button>`, m.hl==='reg')}
-        </div>
-        <div style="font-weight:700;margin:6px 0 3px;color:#b8473a;">退所日</div>
-        <div style="display:flex;gap:4px;align-items:center;">
-          <span style="border:1px solid #ecc9c2;border-radius:4px;padding:1px 5px;background:white;">${m.exit||'11/30'}</span>
-          ${_tapWrap(`<button style="font-size:9px;padding:2px 7px;border-radius:4px;background:white;border:1px solid #ecc9c2;color:#b8473a;font-weight:700;">退所する</button>`, m.hl==='exit', '#b8473a')}
-        </div>
+      // 変更の画面（カレンダー → どうする → いつ → 確認）を小さく見せる
+      const bt = (t, on, main) => `<div style="margin-top:4px;">${_tapWrap(`<span style="display:inline-block;min-width:150px;padding:5px 9px;border-radius:7px;font-weight:700;font-size:10.5px;border:1px solid ${main?'#35598c':'#d6cfc4'};background:${main?'#35598c':'white'};color:${main?'white':'#2b2d33'};">${t}</span>`, on)}</div>`;
+      const cal = () => `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:4px;">${[15,16,17,18,19,20,21,22,23,24,25,26,27,28].map(d => {
+        const off = (m.off||[]).includes(d);
+        return `<div style="position:relative;text-align:center;border-radius:4px;padding:2px 0;background:${off?'#fbeeea':'#eef3fa'};border:1px solid ${off?'#e9c6be':'#cfdaea'};"><b style="font-size:9.5px;">${d}</b><br><span style="font-size:8px;color:${off?'#b8473a':'#35598c'};">${off?'休み':sLabel[m.size]}</span>${m.tapDay===d?_ripple('#35598c'):''}</div>`; }).join('')}</div>`;
+      panel = `<div style="margin-top:5px;background:#fff;border:1.5px solid #cfdaea;border-radius:9px;padding:7px 8px;font-size:10px;color:#58534b;">
+        <div style="font-size:12px;font-weight:800;color:#2b2d33;">${m.q}</div>
+        ${m.cal ? cal() : ''}${(m.btns||[]).map(t => bt(t, t===m.hit, t==='登録する')).join('')}
       </div>`;
     }
     return `<div style="padding:4px 0;border-bottom:1px solid #f4f1ec;">
@@ -1586,36 +1631,28 @@
   ];
   const _ghWith = (idx, patch) => _ghBase().map((m,i) => i===idx ? { ...m, ...patch } : m);
 
-  const settingSteps = [
-    { caption:'① 「定期注文フォーム」を開くと、ホームのメンバー一覧が出ます。毎日この人数で自動的に注文されます',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghBase() }) },
-    // お休み（外泊・入院など）
-    { caption:'【お休みの入れ方】② お休みする人の「変更▼」を押します',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(1,{ tap:true }) }) },
-    { caption:'③ 「一時停止」で理由（外泊・入院など）を選びます',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(1,{ open:true, hl:'reason', reason:'外泊' }) }) },
-    { caption:'④ お休みの最初の日と最後の日を入れます（1日だけなら最後の日は空欄でOK）',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(1,{ open:true, hl:'date', reason:'外泊', from:'11/20', to:'11/22' }) }) },
-    { caption:'⑤ 「登録」を押します',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(1,{ open:true, hl:'reg', reason:'外泊', from:'11/20', to:'11/22' }) }) },
-    { caption:'✅ 名前に🏥マークが付き、その日は自動で数から外れます（半盛2→1）',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(1,{ susp:'外泊' }), total:{s:1,r:2,l:0} }) },
-    // サイズ変更
-    { caption:'【サイズの変え方】⑥ 「変更▼」→ 夕食のサイズを選ぶだけで保存されます',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(2,{ open:true, hl:'size', newSize:'l' }) }) },
-    { caption:'✅ 明日の分から新しいサイズになります（朝9時前なら今日の分から）',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(2,{ newSize:'l' }), total:{s:2,r:1,l:1} }) },
-    // 9時ロック
-    { caption:'⚠️ 当日の朝9時を過ぎると、その日の分は変えられません。サヴァへお電話ください',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghBase(), lock:true }) },
-    // 入所・退所
-    { caption:'【新しく入所した人】⑦ 「＋ 新しいメンバーを追加」を押します',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghBase(), tapAddOpen:true }) },
-    { caption:'⑧ 名前・入所日・夕食のサイズを入れて「追加する」。入所日から自動で数に入ります',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghBase(), addOpen:true, tapAdd:true }) },
-    { caption:'【退所する人】⑨ 「変更▼」→ 退所日を入れて「退所する」。退所日から数に入らなくなります',
-      navActive:'定期注文フォーム', body: mkGhCard({ members:_ghWith(3,{ open:true, hl:'exit' }) }) },
-  ];
+  const settingSteps = (() => {
+    const st = (caption, idx, patch, card) => ({ caption, navActive:'定期注文フォーム', body: mkGhCard({ members: idx === null ? _ghBase() : _ghWith(idx, patch), ...(card || {}) }) });
+    const ACT = ['休む','増やす・減らす','サイズを変える'], START = ['この日だけ','これからずっと'], UNTIL = ['1日だけ','何日か続ける'];
+    return [
+      st('① 「定期注文フォーム」を開くと、メンバー一覧が出ます。毎日この人数で自動的に注文されます', null),
+      st('② 変えたい人の「お休み・数を変える」を押します', 1, { tap:true }),
+      st('③ その日だけのことなら「この日だけ」を押します', 1, { open:true, q:'どちらにしますか？', btns:START, hit:'この日だけ' }),
+      st('④ カレンダーで、変えたい日を押します', 1, { open:true, q:'どの日ですか？', cal:true, tapDay:20 }),
+      st('⑤ したいことを選びます。ここでは「休む」', 1, { open:true, q:'11月20日 どうしますか？', btns:ACT, hit:'休む' }),
+      st('⑥ お休みの理由を選びます', 1, { open:true, q:'お休みの理由は？', btns:['外泊','外出','入院','その他'], hit:'外泊' }),
+      st('⑦ 1日だけなら「1日だけ」。続くときは「何日か続ける」', 1, { open:true, q:'1日だけですか？', btns:UNTIL, hit:'何日か続ける' }),
+      st('⑧ 最後の日を押します', 1, { open:true, q:'最後の日を押してください', cal:true, tapDay:22 }),
+      st('⑨ 内容を確かめて「登録する」。ここを押すまで、何も変わりません', 1, { open:true, q:'お休み（外泊）11/20〜11/22', btns:['登録する','もどって直す'], hit:'登録する' }),
+      st('✅ カレンダーに「休み」と出ます。その日は自動で数から外れます', 1, { open:true, q:'✓ 登録しました', cal:true, off:[20,21,22] }),
+      st('【いつものサイズや数を変える】「これからずっと」を押して、サイズや数を選びます', 2, { open:true, q:'どちらにしますか？', btns:START, hit:'これからずっと' }),
+      st('✅ 明日の分から、ずっと新しいサイズになります（朝9時前なら今日の分から）', 2, { newSize:'l' }, { total:{s:2,r:1,l:1} }),
+      st('⚠️ 当日の朝9時を過ぎると、その日の分は変えられません。サヴァへお電話ください', null, null, { lock:true }),
+      st('【新しく入所した人】「＋ 新しいメンバーを追加」を押します', null, null, { tapAddOpen:true }),
+      st('名前・入所日・夕食のサイズを入れて「追加する」。入所日から自動で数に入ります', null, null, { addOpen:true, tapAdd:true }),
+      st('【退所する人】「お休み・数を変える」→「退所など」→「退所する」→ 退所の日を押します。その日から数に入らなくなります', 3, { open:true, q:'退所する日を押してください', cal:true, tapDay:28 }),
+    ];
+  })();
 
   // デモの操作（戻る・止める・次へ）
   function demoPrev(id) {
@@ -4876,56 +4913,13 @@ function renderSettings() {
               return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;"><span style="font-size:12px;flex:1;background:#f3f4f6;padding:4px 8px;border-radius:5px;">${s.reason}　${lbl}</span><button onclick="removeMemberSusp('${f}','${id}',${i})" style="font-size:12px;padding:4px 10px;border:1.5px solid #ecc9c2;border-radius:6px;background:white;cursor:pointer;color:#b8473a;font-family:inherit;">✕ 取り消す</button></div>`;
             }).join('')
           : '<span style="font-size:11px;color:var(--muted);">なし</span>';
-        const detailPanel = `<div id="suspform-${f}-${id}" style="display:${window._openSuspForms?.has(f+'-'+id)?'block':'none'};margin-top:6px;padding:10px 12px;background:#faf8f5;border-radius:8px;border:1px solid var(--border);">
-          <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;">サイズ・食数</div>
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
-            ${lunchSizeRow}${dinnerSizeRow}
-          </div>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:#9a5524;cursor:pointer;margin:0 0 10px;">
-            <input type="checkbox" ${m.trial?'checked':''} onchange="setMemberTrial('${f}','${id}',this.checked)" style="width:15px;height:15px;"> 🔰 体験利用の人
-          </label>
-          <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;">一時停止</div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
-            <select id="sr-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-              ${SUSP_REASONS.map(r=>`<option>${r}</option>`).join('')}
-            </select>
-            <input type="date" id="sf-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-            <span style="font-size:12px;color:var(--muted);">〜</span>
-            <input type="date" id="st-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-            <button onclick="addMemberSusp('${f}','${id}')" style="font-size:12px;padding:4px 10px;border:1.5px solid var(--border);border-radius:6px;background:none;cursor:pointer;">登録</button>
-          </div>
-          ${suspList}
-          <div style="font-size:10px;color:var(--muted);margin-top:4px;">終了日を省略すると1日のみ停止</div>
-          <hr style="border:none;border-top:1px solid var(--border);margin:10px 0 8px;">
-          <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;">この日だけ数を変える</div>
-          <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px;">例：お客さんが来るので、この日の夕食だけ2つ。①日付 ②昼か夕 ③数 を選んで「登録」</div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
-            <input type="date" id="dcd-${f}-${id}" min="${firstEditableDate()}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-            <select id="dcm-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-              ${servesDinner ? '<option value="dinner">🌙 夕食</option>' : ''}${servesLunch ? '<option value="lunch">☀️ 昼食</option>' : ''}
-            </select>
-            <select id="dcn-${f}-${id}" style="border:1.5px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-              <option value="2">2つ</option><option value="3">3つ</option><option value="1">1つ</option><option value="0">0（この食事だけなし）</option>
-            </select>
-            <button onclick="setMemberDayCount('${f}','${id}')" style="font-size:12px;padding:4px 10px;border:1.5px solid var(--border);border-radius:6px;background:none;cursor:pointer;">登録</button>
-          </div>
-          ${memberDayCountList(f, id)}
-          <hr style="border:none;border-top:1px solid var(--border);margin:10px 0 8px;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:12px;color:#b8473a;">退所日</span>
-            <input type="date" id="exitdate-${f}-${id}" value="${firstEditableDate()}" min="${firstEditableDate()}" style="border:1.5px solid #ecc9c2;border-radius:6px;padding:4px 8px;font-size:12px;">
-            <button onclick="dischargeMemember('${f}','${id}')" style="font-size:12px;padding:4px 12px;border:1px solid #ecc9c2;border-radius:6px;background:none;cursor:pointer;color:#b8473a;">退所する</button>
-          </div>
-          <div style="font-size:10px;color:var(--muted);margin-top:4px;">退所日以降は注文から外れます</div>
-        </div>`;
         return `<div style="padding:8px 0;border-bottom:1px solid var(--border);">
           <div style="display:flex;align-items:center;gap:8px;">
             <span style="font-size:14px;font-weight:600;flex:1;${todaySusp?'color:var(--muted);':''}">${esc(disp)}${suspBadge}</span>
             ${(servesLunch && lSize) ? `<span style="font-size:11px;color:#8f5c17;padding:0 4px;">☀️${sizeLabel[lSize]}</span>` : ''}
             ${servesDinner ? `<span style="font-size:11px;color:#6d28d9;padding:0 4px;">🌙${dSize?sizeLabel[dSize]:'−'}${(m.dinnerCount||1)>1?`×${m.dinnerCount||1}`:''}</span>` : ''}
-            <button onclick="const p=document.getElementById('suspform-${f}-${id}');const k='${f}-${id}';window._openSuspForms=window._openSuspForms||new Set();if(p.style.display==='none'){p.style.display='block';window._openSuspForms.add(k);}else{p.style.display='none';window._openSuspForms.delete(k);}" style="font-size:11px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer;color:var(--muted);flex-shrink:0;">変更▼</button>
+            <button class="tw-open" onclick="twOpen('${f}','${id}')">お休み・数を変える</button>
           </div>
-          ${detailPanel}
         </div>`;
       }).join('');
       const exitedSection = exitedEntries.length ? `<details style="margin-top:4px;"><summary style="font-size:12px;color:var(--muted);cursor:pointer;">退所済み（${exitedEntries.length}名）</summary>
@@ -5028,6 +5022,264 @@ function renderSettings() {
       </div>`;
     }
   }).join('');
+}
+
+// ════════ 定期注文の変更：カレンダーで日を押して、1つずつ進む ════════
+// 画面には、いつも質問を1つだけ出す。最後の「登録する」を押すまで何も保存しない。
+let TW = null; // {f,id,step,hist,ym,date,to,act,meal,val,reason,done}
+const twMember = () => getMembers()[TW.f]?.[TW.id];
+const twName   = () => (buildDisplayNames(getMembers()[TW.f] || {})[TW.id] || twMember()?.name || '') + 'さん';
+const twShort  = d => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth()+1}月${x.getDate()}日（${DAYS_JP[x.getDay()]}）`; };
+const twSpan   = (a, b) => a === b ? twShort(a) : `${twShort(a)}〜${twShort(b)}`;
+const twAdd    = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return toDateStr(x); };
+const twMealJp = m => m === 'lunch' ? '昼食' : '夕食';
+
+// その日のその人の注文。注文がない日は kind:'none'
+function twDay(date) {
+  const { f, id } = TW, m = twMember(), t = getTemplateForDate(f, date), root = getTemplates()[f];
+  if (!m || !t) return { kind:'none' };
+  const none = (m.exitDate && date >= m.exitDate) || (m.entryDate && date < m.entryDate)
+    || !(t.days || [0,1,2,3,4,5,6]).includes(new Date(date + 'T00:00:00').getDay())
+    || (root.suspensions || []).some(s => date >= s.from && date <= s.to);
+  if (none) return { kind:'none' };
+  const ent = getOrders()[date]?.[f];
+  const susp = (m.suspensions || []).findIndex(s => date >= s.from && date <= s.to);
+  const ov = ent?.members?.[id] || {}, sz = getMemberSizeForDate(m, date);
+  const meals = {};
+  if (t.serves_lunch  !== false) meals.lunch  = { s:(ov.lunch  !== undefined ? ov.lunch  : sz.lunchSize)  || '', n: ov.lunchCount  ?? 1 };
+  if (t.serves_dinner !== false) meals.dinner = { s:(ov.dinner !== undefined ? ov.dinner : sz.dinnerSize) || '', n: ov.dinnerCount ?? (sz.dinnerCount || 1) };
+  Object.keys(meals).forEach(k => { if (!meals[k].s) meals[k].n = 0; });
+  const fixed = !!(ent?.corrected && (ent.lunch || ent.dinner)); // サヴァが直接入力した日は、ここから変えても数に反映されない
+  if (susp >= 0) return { kind:'off', susp, reason: m.suspensions[susp].reason, meals, fixed };
+  if (ov.cancelled) return { kind:'off', cancel:true, meals, fixed };
+  const chg = ['lunch','dinner','lunchCount','dinnerCount'].some(k => ov[k] !== undefined);
+  if (!Object.values(meals).some(x => x.n)) return { kind: chg ? 'off' : 'none', chg, meals, fixed };
+  return { kind: chg ? 'chg' : 'on', chg, meals, fixed };
+}
+const twMealTxt = x => x.n ? `${SZ_JP[x.s]}${x.n}つ` : 'なし';
+const twDayTxt  = d => Object.entries(d.meals || {}).map(([k, x]) => `${twMealJp(k)} ${twMealTxt(x)}`).join('・');
+
+function twOpen(f, id) {
+  const first = firstEditableDate();
+  TW = { f, id, step:'start', hist:[], ym:first.slice(0, 7) };
+  let el = document.getElementById('tw-back');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'tw-back'; el.className = 'tw-back';
+    el.innerHTML = '<div class="tw-box" id="tw-box" role="dialog" aria-modal="true" aria-label="お休み・数の変更"></div>';
+    document.body.appendChild(el);
+    document.addEventListener('keydown', e => { if (TW && e.key === 'Escape') twClose(); });
+  }
+  el.classList.add('show'); document.body.style.overflow = 'hidden';
+  twRender();
+}
+function twClose() {
+  document.getElementById('tw-back')?.classList.remove('show');
+  document.body.style.overflow = ''; TW = null; renderSettings();
+}
+function twGo(step, patch) {
+  const { hist, ...now } = TW;
+  TW = { ...TW, ...(patch || {}), step, done:'', hist:[...hist, now] };
+  twRender();
+}
+function twBackStep() {
+  const prev = TW.hist[TW.hist.length - 1];
+  if (!prev) return twClose();
+  TW = { ...prev, done:'', hist: TW.hist.slice(0, -1) };
+  twRender();
+}
+// 登録したあと：日にちの変更ならカレンダーに戻って印を見せる。それ以外は最初の画面へ
+function twHome(msg) {
+  const start = { f:TW.f, id:TW.id, step:'start', hist:[], ym:(TW.date || firstEditableDate()).slice(0, 7) };
+  TW = TW.date ? { ...start, step:'cal', hist:[start], done:msg || '' } : { ...start, done:msg || '' };
+  twRender();
+}
+function twMonth(n) { const [y, m] = TW.ym.split('-').map(Number); TW.ym = toDateStr(new Date(y, m - 1 + n, 1)).slice(0, 7); TW.done = ''; twRender(); }
+
+function twCalendar() {
+  const [y, mo] = TW.ym.split('-').map(Number), lead = new Date(y, mo - 1, 1).getDay(), last = new Date(y, mo, 0).getDate();
+  const minYm = firstEditableDate().slice(0, 7);
+  const maxYm = toDateStr(new Date(+minYm.slice(0,4), +minYm.slice(5) + 5, 1)).slice(0, 7);
+  let h = `<div class="tw-mon"><button onclick="twMonth(-1)" ${TW.ym <= minYm ? 'disabled' : ''}>◀ 前の月</button><span>${y}年${mo}月</span><button onclick="twMonth(1)" ${TW.ym >= maxYm ? 'disabled' : ''}>次の月 ▶</button></div>
+    <div class="tw-cal">${DAYS_JP.map(d => `<div class="tw-dow">${d}</div>`).join('')}${'<div></div>'.repeat(lead)}`;
+  for (let i = 1; i <= last; i++) {
+    const d = `${TW.ym}-${String(i).padStart(2, '0')}`, x = twDay(d), lock = isPersonalDateLocked(d) || (TW.step === 'to' && d < TW.date);
+    const meals = Object.entries(x.meals || {}), two = meals.length > 1;
+    const lab = x.kind === 'none' ? '−' : x.kind === 'off' ? '休み'
+      : meals.map(([k, v]) => (two ? (k === 'lunch' ? '昼' : '夕') : '') + (v.n ? (two ? { s:'半', r:'普', l:'大' }[v.s] : SZ_JP[v.s]) + (v.n > 1 ? (two ? '' : '</span><span>') + '×' + v.n : '') : '−')).join('</span><span>');
+    h += `<button class="tw-d ${x.kind}${lock ? ' lock' : ''}${d === TW.date && TW.step !== 'cal' ? ' sel' : ''}" onclick="twTap('${d}')" aria-label="${twShort(d)} ${x.kind === 'off' ? '休み' : x.kind === 'none' ? '注文なし' : twDayTxt(x)}"><b>${i}</b><span>${lab}</span></button>`;
+  }
+  return h + '</div>';
+}
+function twTap(d) {
+  if (TW.step === 'to') {
+    if (d < TW.date) return toast(`${twShort(TW.date)}より後の日を押してください`, 'ng');
+    return twGo('ok', { to:d });
+  }
+  if (isPersonalDateLocked(d)) return toast(LOCK_MSG, 'ng');
+  if (TW.step === 'exit') return twGo('ok', { act:'exit', date:d, to:d });
+  const x = twDay(d);
+  if (x.kind === 'none') return toast(`${twShort(d)}は、注文がない日です`, 'warn');
+  if (x.fixed) return toast(`${twShort(d)}は、サヴァが数を入力した日です。変更はお電話でお願いします`, 'ng');
+  twGo(x.kind === 'off' && !x.chg ? 'rest' : 'act', { date:d, to:d });
+}
+
+const twB = (label, js, small, cls) => `<button class="tw-b ${cls || ''}" onclick="${js}">${label}${small ? `<small>${small}</small>` : ''}</button>`;
+function twPickAct(act) {
+  const meals = Object.keys(twDay(TW.date).meals), many = meals.length > 1;
+  twGo(many ? 'meal' : act === 'off' ? 'reason' : act, { act, meal: many ? '' : meals[0] });
+}
+function twPickMeal(meal) {
+  if (TW.act !== 'off') return twGo(TW.act, { meal });
+  if (meal === 'all') return twGo('reason', { meal });
+  twGo('until', { meal, act:'num', val:0 });
+}
+// 選んだ内容を文にする（確認・Slack・完了のお知らせで同じ言葉を使う）
+function twWhat() {
+  const { act, meal, val, reason } = TW;
+  if (act === 'off')  return `お休み（${reason}）`;
+  if (act === 'num')  return val ? `${twMealJp(meal)}を ${val}つ` : `${twMealJp(meal)}だけお休み`;
+  if (act === 'size') return `${twMealJp(meal)}を ${SZ_JP[val]}`;
+  if (act === 'exit') return '退所';
+  if (act === 'esize') return `いつもの${twMealJp(meal)}を ${SZ_JP[val]}`;
+  if (act === 'enum')  return `いつもの夕食を ${val}つ`;
+  return '';
+}
+
+function twRender() {
+  const m = twMember(); if (!m) return twClose();
+  const s = TW.step, day = TW.date ? twDay(TW.date) : null;
+  const t = getTemplates()[TW.f] || {}, lunch = t.serves_lunch !== false, dinner = t.serves_dinner !== false;
+  let q = '', note = '', body = '', foot = '';
+  const done = TW.done ? `<div class="tw-ok" role="status">✓ ${esc(TW.done)}</div>` : '';
+  if (s === 'start') {
+    q = 'どちらにしますか？';
+    body = done + twB('この日だけ', "twGo('cal')", '休む・増やす・サイズを変える（何日か続くときも、こちら）')
+      + twB('これからずっと', "twGo('ever')", 'いつものサイズや数を変える');
+    foot = `<div class="tw-foot"><span></span><button class="tw-link" onclick="twGo('other')">退所など ›</button></div>`;
+  } else if (s === 'cal') {
+    q = 'どの日ですか？'; note = '日にちを押してください';
+    body = done + twCalendar()
+      + `<div class="tw-key"><span><i style="background:#eef3fa;border-color:#cfdaea"></i>注文あり</span><span><i style="background:#fbeeea;border-color:#e9c6be"></i>お休み</span><span><i style="background:#fdf3df;border-color:#e6c98f"></i>この日だけ変更</span></div>`;
+  } else if (s === 'act') {
+    q = `${twShort(TW.date)}<br>どうしますか？`; note = `いまの注文：${twDayTxt(day)}`;
+    body = (day.chg ? twB('いつもの注文に戻す', 'twUndoDay()') : '')
+      + (day.kind === 'off' ? '' : twB('休む', "twPickAct('off')", '外泊・入院など') + twB('増やす・減らす', "twPickAct('num')", 'お客さんが来るときなど') + twB('サイズを変える', "twPickAct('size')", '半盛・普通・大盛'));
+  } else if (s === 'rest') {
+    const sp = m.suspensions?.[day.susp];
+    q = `${twShort(TW.date)}は<br>お休みです`; note = sp ? `${esc(sp.reason || '')}　${twSpan(sp.from, sp.to)}` : '';
+    const multi = sp && sp.from !== sp.to;
+    body = twB(multi ? 'この日だけ食べる' : 'お休みをやめて、食べる', 'twEatDay()') + (multi ? twB('お休みを全部やめる', 'twEatAll()', '今日より前のお休みは、記録として残ります') : '');
+  } else if (s === 'meal') {
+    q = TW.act === 'off' ? 'どの食事を休みますか？' : 'どちらを変えますか？'; note = twShort(TW.date);
+    body = (TW.act === 'off' ? twB('昼も夕も休む', "twPickMeal('all')") : '')
+      + ['lunch','dinner'].filter(k => day.meals[k]?.n || (TW.act === 'num' && day.meals[k]?.s)).map(k => twB(twMealJp(k) + (TW.act === 'off' ? 'だけ' : ''), `twPickMeal('${k}')`, 'いま：' + twMealTxt(day.meals[k]))).join('');
+  } else if (s === 'reason') {
+    q = 'お休みの理由は？'; note = twShort(TW.date);
+    body = SUSP_REASONS.map(r => twB(r, `twGo('until',{reason:'${r}'})`)).join('');
+  } else if (s === 'num' || s === 'size') {
+    const cur = day.meals[TW.meal];
+    q = s === 'num' ? 'いくつにしますか？' : 'どのサイズにしますか？'; note = `${twShort(TW.date)}　いま：${twMealJp(TW.meal)} ${twMealTxt(cur)}`;
+    body = s === 'num' ? [1,2,3].filter(n => n !== cur.n).map(n => twB(n + 'つ', `twGo('until',{val:${n}})`)).join('')
+      : ['s','r','l'].filter(k => k !== cur.s).map(k => twB(SZ_JP[k], `twGo('until',{val:'${k}'})`)).join('');
+  } else if (s === 'until') {
+    q = '1日だけですか？'; note = `${twShort(TW.date)}　${esc(twWhat())}`;
+    body = twB('1日だけ', "twGo('ok',{to:TW.date})") + twB('何日か続ける', "twGo('to')", '次の画面で、最後の日を選びます');
+  } else if (s === 'to') {
+    q = '最後の日を押してください'; note = `${twShort(TW.date)}から　${esc(twWhat())}`; body = twCalendar();
+  } else if (s === 'ever') {
+    q = '何を変えますか？'; note = `${twShort(firstEditableDate())}の分から変わります`;
+    body = (lunch ? twB('昼食のサイズ', "twGo('esize',{act:'esize',meal:'lunch'})", 'いま：' + SZ_JP[m.lunchSize || '']) : '')
+      + (dinner ? twB('夕食のサイズ', "twGo('esize',{act:'esize',meal:'dinner'})", 'いま：' + SZ_JP[m.dinnerSize || '']) + twB('夕食の数', "twGo('enum',{act:'enum',meal:'dinner'})", `いま：${m.dinnerCount || 1}つ`) : '');
+  } else if (s === 'esize') {
+    q = 'どのサイズにしますか？'; note = `いま：${twMealJp(TW.meal)} ${SZ_JP[m[TW.meal + 'Size'] || '']}`;
+    body = ['s','r','l'].filter(k => k !== m[TW.meal + 'Size']).map(k => twB(SZ_JP[k], `twGo('ok',{val:'${k}'})`)).join('');
+  } else if (s === 'enum') {
+    q = 'いくつにしますか？'; note = `いま：夕食 ${m.dinnerCount || 1}つ`;
+    body = [1,2,3].filter(n => n !== (m.dinnerCount || 1)).map(n => twB(n + 'つ', `twGo('ok',{val:${n}})`)).join('');
+  } else if (s === 'other') {
+    q = 'どうしますか？';
+    body = twB('退所する', "twGo('exit')", '次の画面で、日にちを選びます')
+      + twB(m.trial ? '「体験利用」の印を外す' : '「体験利用」の印を付ける', 'twTrial()');
+  } else if (s === 'exit') {
+    q = '退所する日を押してください'; note = 'この日から、注文がなくなります（退所の日の分も作りません）'; body = twCalendar();
+  } else if (s === 'ok') {
+    const ever = TW.act === 'esize' || TW.act === 'enum';
+    q = 'これでいいですか？';
+    body = `<div class="tw-sum">${esc(twName())}<br>${esc(twWhat())}<small>${ever ? twShort(firstEditableDate()) + 'の分から、ずっと' : TW.act === 'exit' ? twShort(TW.date) + 'から注文なし' : twSpan(TW.date, TW.to)}</small></div>`
+      + twB(TW.act === 'exit' ? '退所にする' : '登録する', 'twSave()', '', 'go' + (TW.act === 'exit' ? ' red' : '')) + twB('もどって直す', 'twBackStep()', '', 'sub');
+  }
+  document.getElementById('tw-box').innerHTML = `<div class="tw-top">${s === 'start' ? '<span></span>' : '<button class="tw-link" onclick="twBackStep()">‹ もどる</button>'}<button class="tw-link" onclick="twClose()">とじる ✕</button></div>
+    <div class="tw-who">${esc(twName())}の注文</div><h3 class="tw-q" tabindex="-1">${q}</h3>${note ? `<div class="tw-note">${note}</div>` : ''}
+    ${['cal','to','exit'].includes(s) ? body : `<div class="tw-btns">${body}</div>`}${foot}`;
+  document.getElementById('tw-box').scrollTop = 0;
+  document.querySelector('#tw-box .tw-q').focus({ preventScroll:true });
+}
+
+// ── 保存（その人の分だけ書く。ほかの人の登録は上書きしない） ──
+function twSetMember(key, val) {
+  getMembers()[TW.f][TW.id][key] = val;
+  dbRef(`settings/members/${TW.f}/${TW.id}/${key}`).set(val);
+}
+// 当日9時をまたいで開きっぱなしだったときのために、保存の直前にもう一度確かめる
+function twLocked() { if (!isPersonalDateLocked(TW.date)) return false; toast(LOCK_MSG, 'ng'); twHome(); return true; }
+function twDone(msg, slack) {
+  notifyTmplChange(TW.f, slack); renderSettings(); renderAdmin(); twHome(msg);
+}
+function twSave() {
+  const { f, id, act, meal, val, date, to, reason } = TW, m = twMember(), name = m.name || '';
+  if (act === 'esize' || act === 'enum') {
+    const msg = `${twWhat()}にしました`;
+    updateMemberSize(f, id, act === 'enum' ? 'dinnerCount' : meal, String(val)); // お知らせもこの中で送る
+    renderSettings(); return twHome(msg);
+  }
+  if (twLocked()) return;
+  const span = twSpan(date, to), what = twWhat();
+  if (act === 'exit') {
+    twSetMember('exitDate', date);
+    notifyTmplChange(f, `🚪 ${name}：${twShort(date)}で退所`);
+    toast(`${name}：${twShort(date)}に退所で登録しました`, 'ok'); return twClose();
+  }
+  if (act === 'off') {
+    twSetMember('suspensions', [...(m.suspensions || []), { from:date, to, reason }]);
+    return twDone(`${span}　${what}で登録しました`, `🏥 ${name}：${what}${span}`);
+  }
+  let n = 0;
+  for (let d = date; d <= to; d = twAdd(d, 1)) {
+    const x = twDay(d);
+    if (x.fixed || !['on','chg'].includes(x.kind)) continue; // 注文がない日・お休みの日はそのまま
+    writeMemberDayOv(f, id, d, { [act === 'num' ? meal + 'Count' : meal]: val }); n++;
+  }
+  twDone(`${span}　${what}で登録しました${date === to ? '' : `（${n}日分）`}`, `🍱 ${name}：${span} の${what}${val ? 'に変更' : ''}`);
+}
+function twUndoDay() {
+  if (twLocked()) return;
+  const d = TW.date;
+  writeMemberDayOv(TW.f, TW.id, d, { lunch:undefined, dinner:undefined, lunchCount:undefined, dinnerCount:undefined });
+  twDone(`${twShort(d)}を、いつもの注文に戻しました`, `🔄 ${twMember().name}：${twShort(d)} をいつもの注文に戻しました`);
+}
+function twEatDay() {
+  if (twLocked()) return;
+  const d = TW.date, x = twDay(d);
+  if (x.cancel) writeMemberDayOv(TW.f, TW.id, d, { cancelled:undefined });
+  else {
+    // 続いているお休みから、この日だけを抜く
+    const list = [...twMember().suspensions], sp = list[x.susp], rest = [];
+    if (sp.from < d) rest.push({ ...sp, to: twAdd(d, -1) });
+    if (sp.to   > d) rest.push({ ...sp, from: twAdd(d, 1) });
+    list.splice(x.susp, 1, ...rest); twSetMember('suspensions', list);
+  }
+  twDone(`${twShort(d)}は、食べるに変えました`, `🔄 ${twMember().name}：${twShort(d)} のお休みを取り消し`);
+}
+function twEatAll() {
+  if (twLocked()) return;
+  const list = [...twMember().suspensions], i = twDay(TW.date).susp, sp = list[i];
+  if (!trimSuspension(list, i)) return;
+  twSetMember('suspensions', list);
+  twDone(`お休み（${twSpan(sp.from, sp.to)}）をやめました`, `🔄 ${twMember().name}：お休み（${sp.reason || ''}）${twSpan(sp.from, sp.to)} を取り消し`);
+}
+function twTrial() {
+  const on = !twMember().trial;
+  setMemberTrial(TW.f, TW.id, on); twHome(`体験利用の印を${on ? '付けました' : '外しました'}`);
 }
 
 function isMemberManaged(f) {
