@@ -658,6 +658,10 @@
     .tw-foot { border-top:1px solid #e7e2da; margin-top:14px; padding-top:6px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 12px; }
     .tw-ok { background:#e4efe3; color:#33593a; border-radius:12px; padding:11px 14px; font-size:15px; font-weight:700; line-height:1.6; margin:6px 0 8px; }
     .tw-box button:focus-visible, .tw-open:focus-visible { outline:3px solid #f0b35a; outline-offset:2px; }
+    .od-wrap { display:inline-flex; align-items:center; gap:3px; flex-wrap:wrap; }
+    .od-lbl { font-size:12px; color:var(--muted); margin-right:4px; }
+    .od-chip { width:32px; height:32px; border-radius:50%; border:1.5px solid var(--border); background:#fff; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; }
+    .od-chip.on { background:var(--primary); border-color:var(--primary); color:#fff; }
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
@@ -963,6 +967,7 @@
     <div class="card">
       <h2>マスタ設定</h2>
       <h3 style="margin-bottom:12px;">事業所管理</h3>
+      <div style="font-size:12px;color:var(--muted);margin:-4px 0 10px;line-height:1.7;">「頼む曜日」を選んだ事業所は、その曜日の注文が全部届いたら、Slackのお弁当チャンネルにお知らせが届きます。管理画面にも、まだ届いていない事業所が出ます。</div>
       <div id="master-fac-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px;"></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <input type="text" id="new-fac-name" placeholder="新規事業所名" style="width:180px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;">
@@ -2141,11 +2146,12 @@ function renderMaster() {
   // 事業所リスト
   const facList = document.getElementById('master-fac-list');
   facList.innerHTML = facs.map((fd, i) => `
-    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:${i%2?'#faf8f5':'white'};border:1px solid var(--border);border-radius:8px;">
-      <span style="font-weight:700;font-size:15px;flex:1;">${esc(fd.name)}</span>
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:8px 12px;background:${i%2?'#faf8f5':'white'};border:1px solid var(--border);border-radius:8px;">
+      <span style="font-weight:700;font-size:15px;flex:1;min-width:90px;">${esc(fd.name)}</span>
       <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;">
         <input type="checkbox" data-fi="${i}" class="fac-repeat-chk" ${fd.isRepeat?'checked':''} style="accent-color:var(--primary);"> 定期
       </label>
+      ${fd.isRepeat ? '' : `<span class="od-wrap" title="この曜日の注文が全部届いたら、Slackでお知らせします"><span class="od-lbl">頼む曜日</span>${DAYS_JP.map((d,k)=>`<button type="button" class="od-chip ${(fd.orderDays||[]).includes(k)?'on':''}" data-fi="${i}" data-d="${k}" aria-pressed="${(fd.orderDays||[]).includes(k)}" onclick="toggleOrderDay(this)">${d}</button>`).join('')}</span>`}
       ${facs.length > 1 ? `<button class="btn btn-danger btn-xs" onclick="removeFacility(${i})">削除</button>` : ''}
     </div>`).join('');
 
@@ -2255,6 +2261,13 @@ function saveMaster() {
   document.querySelectorAll('.fac-repeat-chk').forEach(chk => {
     const i = parseInt(chk.dataset.fi);
     if (facs[i]) facs[i].isRepeat = chk.checked;
+  });
+  // 頼む曜日（定期でない事業所）
+  facs.forEach((fd, i) => {
+    const chips = document.querySelectorAll(`.od-chip[data-fi="${i}"]`);
+    if (!chips.length) return;
+    const days = [...chips].filter(c => c.classList.contains('on')).map(c => +c.dataset.d);
+    if (days.length) fd.orderDays = days; else delete fd.orderDays;
   });
   saveFacDefs(facs);
   loadFacilities();
@@ -3190,11 +3203,35 @@ function saveEntry(f, date, entry, updateTemplate) {
     renderSettings();
   }
   toast('注文を送信しました ✓　変更があるときはサヴァへお電話ください','ok');
+  checkAllIn(date);
   if (date === getTodayStr() && new Date().getHours() >= 9 && !adminUnlocked)
     notifySlack(`🍱【9時以降の注文】${f}（${fmtDate(date)}）が届きました。調理表を確認してください`);
   renderHistory();
   renderAdmin();
   updateOrderGuide();
+}
+
+
+// ════════ 注文がそろったらお知らせ ════════
+// マスタで「頼む曜日」を決めた事業所（定期ではない所）が、その日の分を全部送ったら、1回だけSlackに流す
+const allinFacs = date => {
+  const dow = new Date(date + 'T00:00:00').getDay();
+  return getFacDefs().filter(fd => !fd.isRepeat && (fd.orderDays || []).includes(dow)).map(fd => fd.name);
+};
+const allinHas = (date, f) => { const e = getOrders()[date]?.[f]; return !!(e && (e.lunch || e.dinner)); };
+const allinMissing = date => allinFacs(date).filter(f => !allinHas(date, f));
+function checkAllIn(date) {
+  const facs = allinFacs(date);
+  if (!facs.length || allinMissing(date).length) return;
+  // 同時に送った人がいても、お知らせは1回だけ（先に印を付けた人が送る）
+  dbRef('notices/allin/' + date).transaction(cur => cur ? undefined : new Date().toISOString(), (err, ok) => {
+    if (err || !ok) return;
+    const at = new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' });
+    notifySlack(`✅【注文がそろいました】${fmtDate(date)}の分\n${facs.join('・')} から全部届きました（${at}）\n調理表を確認してください`);
+  });
+}
+function toggleOrderDay(btn) {
+  btn.classList.toggle('on'); btn.setAttribute('aria-pressed', btn.classList.contains('on'));
 }
 
 // ── 管理画面 ─────────────────────────────────────────────
@@ -3606,6 +3643,7 @@ function renderAdmin() {
     <tbody>${rows}${poRow}${noOrderFacs.length ? `<tr class="no-order-row" style="opacity:0.6;">
       <td colspan="10" style="text-align:left;font-size:12px;color:var(--muted);padding:8px 12px;">
         <div style="position:sticky;left:12px;max-width:calc(100vw - 90px);">
+        ${allinMissing(date).length ? `<div style="margin-bottom:6px;font-weight:700;color:#9a5524;">⏳ 頼む曜日なのに、まだ届いていない：${allinMissing(date).map(esc).join('、')}</div>` : (allinFacs(date).length ? `<div style="margin-bottom:6px;font-weight:700;color:#3f6b45;">✅ 頼む曜日の事業所は、全部届きました</div>` : '')}
         <div style="margin-bottom:6px;">💤 注文なし：電話などで注文を受けたら、事業所を押して代わりに入力できます</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">${noOrderFacs.map(nf => `<button onclick="openCorrection('${esc(nf)}','${date}')" style="font-size:12px;padding:5px 10px;border:1.5px dashed #b9c6d8;border-radius:8px;background:white;color:#35598c;cursor:pointer;font-weight:700;font-family:inherit;">＋ ${esc(nf)}</button>`).join('')}</div>
         </div>
@@ -3982,6 +4020,7 @@ function saveCorrection() {
   document.getElementById('modal-correct').classList.remove('show');
   correctCtx=null;
   toast(`${f} の注文を訂正しました ✓`,'ok');
+  checkAllIn(date);
   renderAdmin(); renderHistory();
 }
 
