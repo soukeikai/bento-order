@@ -874,6 +874,7 @@
         <div style="display:flex;gap:8px;">
           <button class="btn btn-ghost btn-sm" onclick="printAdmin()" title="調理表・個人注文・受け取りチェック表を印刷します。印刷画面で「両面印刷」はオフにしてください">🖨️ 印刷<span style="font-size:11px;font-weight:400;margin-left:4px;opacity:.8;">（片面で）</span></button>
           <button class="btn btn-ghost btn-sm" onclick="openPinChange()">🔑 暗証番号変更</button>
+          <button class="btn btn-ghost btn-sm" id="btn-print-pc" onclick="togglePrintPc()" title="プリンターにつながったパソコンで押すと、注文がそろったときに自動で印刷します（このパソコンだけ）">🖨 このパソコンを印刷係にする</button>
           <button class="btn btn-ghost btn-sm" onclick="lockAdmin()">🔒 ロック</button>
         </div>
       </div>
@@ -2031,6 +2032,36 @@ function init() {
   document.getElementById('m-month').value = ym;
   document.getElementById('s-month').value = ym;
   calcTotals(); renderAdmin(); renderHistory(); renderSettings(); renderMemberMaster(); renderPersonalScheduleForm();
+  updatePrintPcBtn(); handlePrintLink();
+}
+
+
+// ════════ 印刷のリンク（?print=日付） ════════
+// ふつうは暗証番号を聞いてから、その日の調理表の印刷を始める。
+// 「印刷係のパソコン」に決めた端末（番号を入れた人がボタンで決める）だけは、&auto=1 で番号なしに作ってPDFを保存する
+const PRINT_PC_KEY = 'bento_print_pc';
+let _autoPrint = false, _afterPin = null;
+function handlePrintLink() {
+  const p = new URLSearchParams(location.search), d = p.get('print');
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+  history.replaceState(null, '', location.pathname);
+  document.getElementById('admin-date-input').value = d; adminDay = new Date(d + 'T00:00:00');
+  const btn = document.querySelector('.nav-btn[onclick*="requirePin"]');
+  const go = () => { showAdminSub('admin'); renderAdmin(); setTimeout(printAdmin, 400); };
+  if (p.get('auto') === '1' && localStorage.getItem(PRINT_PC_KEY) === '1') {
+    _autoPrint = true; showPage('admin', btn); go(); return;
+  }
+  _afterPin = go; requirePin(btn, 'admin');
+}
+function togglePrintPc() {
+  const on = localStorage.getItem(PRINT_PC_KEY) !== '1';
+  if (on) localStorage.setItem(PRINT_PC_KEY, '1'); else localStorage.removeItem(PRINT_PC_KEY);
+  updatePrintPcBtn();
+  toast(on ? 'このパソコンを「印刷係」にしました。注文がそろったら自動で印刷します' : '「印刷係」をやめました', 'ok');
+}
+function updatePrintPcBtn() {
+  const b = document.getElementById('btn-print-pc'); if (!b) return;
+  b.textContent = localStorage.getItem(PRINT_PC_KEY) === '1' ? '🖨 印刷係のパソコン ✓' : '🖨 このパソコンを印刷係にする';
 }
 
 // ── Page Nav ──────────────────────────────────────────────
@@ -2128,6 +2159,7 @@ function checkPin() {
     pendingNavBtn = null;
     pinBuffer = '';
     if (pendingGoMaster) { pendingGoMaster = false; showAdminSub('master'); }
+    if (_afterPin) { const f = _afterPin; _afterPin = null; f(); }
   } else {
     for (let i=0; i<4; i++) document.getElementById('pd'+i).classList.add('error');
     document.getElementById('pin-error').textContent = '暗証番号が違います';
@@ -2137,7 +2169,7 @@ function checkPin() {
 
 function closePinOverlay() {
   document.getElementById('pin-overlay').classList.remove('show');
-  pinBuffer = ''; pendingNavBtn = null;
+  pinBuffer = ''; pendingNavBtn = null; _afterPin = null;
 }
 
 // ── マスタ ────────────────────────────────────────────────
@@ -2382,6 +2414,7 @@ async function printAdmin() {
     const name = `調理表_${dateStr}.pdf`;
     if (_printPdf) URL.revokeObjectURL(_printPdf.url);
     _printPdf = { blob, name, url: URL.createObjectURL(blob) };
+    if (_autoPrint) { _autoPrint = false; downloadPrintPdf(); ov.remove(); document.title = '印刷用PDFを保存しました'; return; }
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], name, { type: 'application/pdf' })] }));
     ov.querySelector('.po-box').innerHTML = `
       <div style="font-size:16px;font-weight:700;margin-bottom:6px;">印刷用のPDFができました（${pages.length}枚）</div>
@@ -3250,7 +3283,7 @@ function checkAllIn(date) {
   dbRef('notices/allin/' + date).transaction(cur => cur ? undefined : new Date().toISOString(), (err, ok) => {
     if (err || !ok) return;
     const at = new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' });
-    notifySlack(`✅【注文がそろいました】${fmtDate(date)}の分\n${facs.filter(f => !getOrders()[date]?.[f]?.none).join('・') || 'なし'} から全部届きました（${at}）${facs.some(f => getOrders()[date]?.[f]?.none) ? `\n💤 いらない：${facs.filter(f => getOrders()[date]?.[f]?.none).join('・')}` : ''}\n調理表を確認してください`);
+    notifySlack(`✅【注文がそろいました】${fmtDate(date)}の分\n${facs.filter(f => !getOrders()[date]?.[f]?.none).join('・') || 'なし'} から全部届きました（${at}）${facs.some(f => getOrders()[date]?.[f]?.none) ? `\n💤 いらない：${facs.filter(f => getOrders()[date]?.[f]?.none).join('・')}` : ''}\n🖨 印刷：https://soukeikai.github.io/bento-order/?print=${date}\n（自動で印刷されていなければ、ここから。暗証番号を入れると印刷の画面になります）`);
   });
 }
 function toggleOrderDay(btn) {
