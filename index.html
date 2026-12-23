@@ -982,6 +982,20 @@
       </div>
     </div>
 
+    <!-- サヴァのお休み日 -->
+    <div class="card">
+      <h3 style="margin-bottom:6px;">🍱 サヴァのお弁当お休み日</h3>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.7;">年末年始・行事など、サヴァがお弁当を作らない日。この日は注文フォームから送れず、定期の数も出ません。「そろったお知らせ」と自動印刷もお休みです。</div>
+      <div id="closed-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input type="date" id="closed-from" style="border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;">
+        <span style="font-size:12px;color:var(--muted);">〜</span>
+        <input type="date" id="closed-to" title="1日だけなら空のまま" style="border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;">
+        <input type="text" id="closed-note" placeholder="理由（例：年末年始）" style="width:160px;border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;font-family:inherit;">
+        <button class="btn btn-success btn-sm" onclick="addClosedDays()">＋ 追加</button>
+      </div>
+    </div>
+
     <!-- 価格設定（共通） -->
     <div class="card">
       <h3 style="margin-bottom:8px;">価格設定（共通）</h3>
@@ -1922,6 +1936,10 @@ const savePersonalOrders  = (d, id) => {
 };
 const getPersonalDeadline = () => DB.personal_deadline|| { day: 25 };
 const savePersonalDeadline= d => { DB.personal_deadline = d; dbRef('settings/personal_deadline').set(d); };
+// サヴァのお弁当お休み日（年末年始など）。{ '2026-12-29': '年末年始', ... }
+const getClosedDays = () => DB.closed_days || {};
+const isClosedDay = d => !!(d && getClosedDays()[d] !== undefined);
+const closedNote = d => getClosedDays()[d] || 'お休み';
 const getGasUrl  = () => DB.gas_url || '';
 const saveGasUrl = url => { DB.gas_url = url; dbRef('settings/gas_url').set(url); };
 const getPersonalSchedules= () => DB.personal_schedules || {};
@@ -1981,10 +1999,11 @@ function initFirebase() {
     DB.personal_orders  = s.personal_orders  || {};
     DB.personal_deadline= s.personal_deadline|| { day: 25 };
     DB.gas_url          = s.gas_url          || '';
+    DB.closed_days      = s.closed_days      || {};
     loaded.settings = true;
     tryReady();
     if (wasReady) {
-      loadFacilities(); refreshSelects(); renderMemberMaster(); renderPersonalScheduleForm();
+      loadFacilities(); refreshSelects(); renderMemberMaster(); renderPersonalScheduleForm(); renderClosedDays(); updateOrderGuide();
       renderAdmin(); renderHistory();
       if (document.getElementById('monthly-out')?.innerHTML) renderMonthly();
     }
@@ -2031,7 +2050,7 @@ function init() {
   const ym = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;
   document.getElementById('m-month').value = ym;
   document.getElementById('s-month').value = ym;
-  calcTotals(); renderAdmin(); renderHistory(); renderSettings(); renderMemberMaster(); renderPersonalScheduleForm();
+  calcTotals(); renderAdmin(); renderHistory(); renderSettings(); renderMemberMaster(); renderPersonalScheduleForm(); renderClosedDays();
   updatePrintPcBtn(); handlePrintLink();
 }
 
@@ -2787,7 +2806,8 @@ function updateOrderGuide() {
   const past = date && date < getTodayStr();
   const total = isMorMode && isMorMode() ? null : (nv('ls')+nv('lr')+nv('ll')+nv('ltap')+nv('ds')+nv('dr')+nv('dl')+nv('dtap'));
   let icon = '👉', msg, warn = false;
-  if (!f)          msg = '<b>① 事業所</b>を選んでください。';
+  if (date && isClosedDay(date)) { icon = '🍱'; warn = true; msg = `この日は<b>サヴァのお弁当がお休み</b>です（${closedNote(date)}）。注文はいりません。`; }
+  else if (!f)          msg = '<b>① 事業所</b>を選んでください。';
   else if (!date)  msg = '<b>② 注文日</b>を選んでください。';
   else if (ex?.none && !past && !late) { icon = '💤'; msg = 'この日は<b>「いらない」</b>で送ってあります。やっぱり頼むときは、数を入れて「注文を送信する」を押してください。'; }
   else if (done)   { icon = '✅'; msg = 'この日は<b>注文済み</b>です。数を変えたいときは、<b>サヴァにお電話</b>ください（サヴァが管理画面で直します）。'; }
@@ -3203,6 +3223,7 @@ function submitNone() {
   const f = document.getElementById('f-facility').value, date = document.getElementById('f-date').value;
   if (!f)    { toast('事業所を選択してください','ng'); return; }
   if (!date) { toast('日付を選択してください','ng'); return; }
+  if (isClosedDay(date)) { toast(`この日はサヴァのお弁当がお休みです（${closedNote(date)}）`,'ng'); return; }
   const ex = getOrders()[date]?.[f];
   if (ex && (ex.lunch || ex.dinner)) { toast('この日はもう注文が届いています。変更はサヴァへお電話ください','ng'); return; }
   if (isPersonalDateLocked(date)) { toast(LOCK_MSG, 'ng'); return; }
@@ -3221,6 +3242,7 @@ function submitOrder() {
   const f=document.getElementById('f-facility').value, date=document.getElementById('f-date').value;
   if (!f)    { toast('事業所を選択してください','ng'); return; }
   if (!date) { toast('日付を選択してください','ng');   return; }
+  if (isClosedDay(date)) { toast(`この日はサヴァのお弁当がお休みです（${closedNote(date)}）`,'ng'); return; }
   const ex = getOrders()[date]?.[f];
   if (ex && (ex.lunch || ex.dinner)) { toast('この事業所・日付はすでに注文済みです。変更はサヴァへお電話ください','ng'); return; }
   if (nv('ltr') > nv('ls')+nv('lr')+nv('ll')+nv('ltap') || nv('dtr') > nv('ds')+nv('dr')+nv('dl')+nv('dtap')) { toast('体験利用の数が、注文数より多くなっています','ng'); return; }
@@ -3271,6 +3293,7 @@ function saveEntry(f, date, entry, updateTemplate) {
 // ════════ 注文がそろったらお知らせ ════════
 // マスタで「頼む曜日」を決めた事業所（定期ではない所）が、その日の分を全部送ったら、1回だけSlackに流す
 const allinFacs = date => {
+  if (isClosedDay(date)) return [];
   const dow = new Date(date + 'T00:00:00').getDay();
   return getFacDefs().filter(fd => !fd.isRepeat && (fd.orderDays || []).includes(dow)).map(fd => fd.name);
 };
@@ -3286,6 +3309,41 @@ function checkAllIn(date) {
     notifySlack(`✅【注文がそろいました】${fmtDate(date)}の分\n${facs.filter(f => !getOrders()[date]?.[f]?.none).join('・') || 'なし'} から全部届きました（${at}）${facs.some(f => getOrders()[date]?.[f]?.none) ? `\n💤 いらない：${facs.filter(f => getOrders()[date]?.[f]?.none).join('・')}` : ''}\n🖨 印刷：https://soukeikai.github.io/bento-order/?print=${date}\n（自動で印刷されていなければ、ここから。暗証番号を入れると印刷の画面になります）`);
   });
 }
+// ════════ サヴァのお弁当お休み日 ════════
+function renderClosedDays() {
+  const el = document.getElementById('closed-list'); if (!el) return;
+  const today = getTodayStr();
+  const ds = Object.keys(getClosedDays()).filter(d => d >= today).sort();
+  el.innerHTML = ds.length ? ds.map(d => `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f6e1dc;color:#b8473a;padding:4px 6px 4px 10px;border-radius:6px;">🍱 ${fmtDate(d)}　${esc(closedNote(d))}<button onclick="removeClosedDay('${d}')" aria-label="${d}のお休みを取り消す" style="border:none;background:none;color:inherit;cursor:pointer;font-size:14px;padding:0 4px;">✕</button></span>`).join('')
+    : '<span style="font-size:12px;color:var(--muted);">これからのお休み日はありません</span>';
+}
+function addClosedDays() {
+  const from = document.getElementById('closed-from').value, to = document.getElementById('closed-to').value || from;
+  const note = document.getElementById('closed-note').value.trim() || 'お休み';
+  if (!from) { toast('日付を選んでください','ng'); return; }
+  if (to < from) { toast('終わりの日が、始めの日より前になっています','ng'); return; }
+  const days = []; for (let d = new Date(from+'T00:00:00'); toDateStr(d) <= to; d.setDate(d.getDate()+1)) days.push(toDateStr(d));
+  if (days.length > 60) { toast('一度に入れられるのは60日までです','ng'); return; }
+  const had = days.filter(d => { const o = getOrders()[d]; return o && Object.values(o).some(e => e && (e.lunch || e.dinner)); });
+  if (had.length && !confirm(`${had.map(fmtDate).join('、')} は、もう注文が届いています。\nお休みにしても届いた注文は消えません（調理表には残ります）。続けますか？`)) return;
+  if (!DB.closed_days) DB.closed_days = {};
+  days.forEach(d => { DB.closed_days[d] = note; dbRef('settings/closed_days/' + d).set(note); });
+  ['closed-from','closed-to','closed-note'].forEach(id => document.getElementById(id).value = '');
+  toast(`${days.length}日をお休みにしました ✓`, 'ok'); renderClosedDays(); renderAdmin(); updateOrderGuide();
+}
+function removeClosedDay(d) {
+  if (!confirm(`${fmtDate(d)} のお休みを取り消しますか？`)) return;
+  delete DB.closed_days[d]; dbRef('settings/closed_days/' + d).remove();
+  renderClosedDays(); renderAdmin(); updateOrderGuide();
+}
+function renderClosedBanner() {
+  const host = document.getElementById('admin-date-input')?.closest('.card') || document.getElementById('admin-date-input')?.parentElement; if (!host) return;
+  let b = document.getElementById('closed-banner');
+  const d = document.getElementById('admin-date-input').value;
+  if (!isClosedDay(d)) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'closed-banner'; b.setAttribute('role','status'); b.style.cssText = 'margin:10px 0;padding:10px 14px;border-radius:10px;background:#f6e1dc;color:#b8473a;font-weight:600;font-size:14px;'; host.insertAdjacentElement('afterend', b); }
+  b.textContent = `🍱 この日はサヴァのお弁当お休み日です（${closedNote(d)}）。定期の数は出していません。`;
+}
 function toggleOrderDay(btn) {
   btn.classList.toggle('on'); btn.setAttribute('aria-pressed', btn.classList.contains('on'));
 }
@@ -3298,6 +3356,7 @@ function shiftDay(d) {
 }
 
 function renderAdmin() {
+  setTimeout(renderClosedBanner, 0);
   const input=document.getElementById('admin-date-input').value;
   if (input) adminDay=new Date(input+'T00:00:00');
   document.getElementById('admin-date-lbl').textContent=fmtDate(toDateStr(adminDay));
@@ -5135,7 +5194,7 @@ function twDay(date) {
   if (!m || !t) return { kind:'none' };
   const none = (m.exitDate && date >= m.exitDate) || (m.entryDate && date < m.entryDate)
     || !(t.days || [0,1,2,3,4,5,6]).includes(new Date(date + 'T00:00:00').getDay())
-    || (root.suspensions || []).some(s => date >= s.from && date <= s.to);
+    || (root.suspensions || []).some(s => date >= s.from && date <= s.to) || isClosedDay(date);
   if (none) return { kind:'none' };
   const ent = getOrders()[date]?.[f];
   const susp = (m.suspensions || []).findIndex(s => date >= s.from && date <= s.to);
@@ -5395,6 +5454,7 @@ function getFacilityDay(f, date) {
     const isFacSusp = (tmpl.suspensions || []).some(s => date >= s.from && date <= s.to);
     scheduled = days.includes(dow) && !isFacSusp;
   }
+  if (isClosedDay(date) && !hasEntry) return null;   // サヴァのお休み日
   if (isMemberManaged(f) && hasEntry && ent.corrected) {
     // 管理画面で訂正・代わりに入力した日は、入力した数をそのまま使う
     return { ...(tmpl || {}), ...ent, _trial: ent.trial || null, _type: 'override', _corrected: true };
@@ -6018,7 +6078,7 @@ function getPersonalOrdersForDate(dateStr) {
   const schedules = getPersonalSchedules();
   return Object.entries(po).filter(([id, p]) => {
     const isSusp = (p.suspensions||[]).some(s => dateStr >= s.from && dateStr <= s.to);
-    if (isSusp) return false;
+    if (isSusp || isClosedDay(dateStr)) return false;
     return isPersonalDateOn(p, schedules[id]?.[ym], dateStr);
   }).map(([id, p]) => {
     const sc = schedules[id]?.[ym];
