@@ -2814,7 +2814,7 @@ function updateOrderGuide() {
   if (date && isClosedDay(date)) { icon = '🍱'; warn = true; msg = `この日は<b>サヴァのお弁当がお休み</b>です（${closedNote(date)}）。注文はいりません。`; }
   else if (!f)          msg = '<b>① 事業所</b>を選んでください。';
   else if (!date)  msg = '<b>② 注文日</b>を選んでください。';
-  else if (ex?.none && !past && !late) { icon = '💤'; msg = 'この日は<b>「いらない」</b>で送ってあります。やっぱり頼むときは、数を入れて「注文を送信する」を押してください。'; }
+  else if (ex?.none && !past) { icon = '💤'; msg = 'この日は<b>「いらない」</b>で送ってあります。やっぱり頼みたいときは、<b>Slackのお弁当チャンネル</b>でご相談ください（材料の都合で、お受けできないことがあります）。'; }
   else if (done)   { icon = '✅'; msg = 'この日は<b>注文済み</b>です。数を変えたいときは、<b>サヴァにお電話</b>ください（サヴァが管理画面で直します）。'; }
   else if (past)   { icon = '⚠️'; warn = true; msg = '過ぎた日です。入れ忘れた分は<b>サヴァにお電話</b>ください（サヴァが代わりに入力します）。'; }
   else if (late)   { icon = '⚠️'; warn = true; msg = '今日の<b>9時を過ぎています</b>。先に<b>サヴァへお電話</b>してください。電話のあと、ここから送っても大丈夫です。'; }
@@ -3223,7 +3223,7 @@ function getFormEntry() {
   };
 }
 
-// 「この日はいらない」：数は入れずに、連絡だけ残す（あとから、ふつうに注文し直せる）
+// 「この日はいらない」：数は入れずに、連絡だけ残す（やっぱり頼むときはSlackで相談→サヴァが管理画面で入力）
 function submitNone() {
   const f = document.getElementById('f-facility').value, date = document.getElementById('f-date').value;
   if (!f)    { toast('事業所を選択してください','ng'); return; }
@@ -3233,7 +3233,7 @@ function submitNone() {
   if (ex && (ex.lunch || ex.dinner)) { toast('この日はもう注文が届いています。変更はサヴァへお電話ください','ng'); return; }
   if (isPersonalDateLocked(date)) { toast(LOCK_MSG, 'ng'); return; }
   if (ex?.none) { toast('この日は「いらない」で届いています ✓','ok'); return; }
-  if (!confirm(`${fmtDate(date)}\n${f} は、お弁当を注文しません。\nこれで送りますか？`)) return;
+  if (!confirm(`${fmtDate(date)}\n${f} は、お弁当を注文しません。\nあとから頼みたくなったときは、Slackでの相談になります。\n\nこれで送りますか？`)) return;
   const entry = { none: true, savedAt: new Date().toISOString() };
   const orders = getOrders(); if (!orders[date]) orders[date] = {};
   orders[date][f] = entry;
@@ -3249,6 +3249,7 @@ function submitOrder() {
   if (!date) { toast('日付を選択してください','ng');   return; }
   if (isClosedDay(date)) { toast(`この日はサヴァのお弁当がお休みです（${closedNote(date)}）`,'ng'); return; }
   const ex = getOrders()[date]?.[f];
+  if (ex?.none) { toast('この日は「いらない」で届いています。頼みたいときは、Slackでご相談ください','ng'); return; }
   if (ex && (ex.lunch || ex.dinner)) { toast('この事業所・日付はすでに注文済みです。変更はサヴァへお電話ください','ng'); return; }
   if (nv('ltr') > nv('ls')+nv('lr')+nv('ll')+nv('ltap') || nv('dtr') > nv('ds')+nv('dr')+nv('dl')+nv('dtap')) { toast('体験利用の数が、注文数より多くなっています','ng'); return; }
   // メンバー別フォームモード → モーダルなしで当日のみ保存
@@ -3776,7 +3777,7 @@ function renderAdmin() {
         <div style="position:sticky;left:12px;max-width:calc(100vw - 90px);">
         ${allinMissing(date).length ? `<div style="margin-bottom:6px;font-weight:700;color:#9a5524;">⏳ 頼む曜日なのに、まだ届いていない：${allinMissing(date).map(esc).join('、')}</div>` : (allinFacs(date).length ? `<div style="margin-bottom:6px;font-weight:700;color:#3f6b45;">✅ 頼む曜日の事業所は、全部届きました</div>` : '')}
         <div style="margin-bottom:6px;">💤 注文なし：電話などで注文を受けたら、事業所を押して代わりに入力できます</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">${noOrderFacs.map(nf => getOrders()[date]?.[nf]?.none ? `<span style="font-size:12px;padding:5px 10px;border:1.5px solid #e7e2da;border-radius:8px;background:#f4f1ec;color:#6f6a62;font-weight:700;">💤 ${esc(nf)}：いらない（連絡あり）</span>` : `<button onclick="openCorrection('${esc(nf)}','${date}')" style="font-size:12px;padding:5px 10px;border:1.5px dashed #b9c6d8;border-radius:8px;background:white;color:#35598c;cursor:pointer;font-weight:700;font-family:inherit;">＋ ${esc(nf)}</button>`).join('')}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${noOrderFacs.map(nf => getOrders()[date]?.[nf]?.none ? `<button onclick="openCorrection('${esc(nf)}','${date}')" title="相談を受けて頼むことになったら、押して数を入れます" style="font-size:12px;padding:5px 10px;border:1.5px solid #e7e2da;border-radius:8px;background:#f4f1ec;color:#6f6a62;font-weight:700;cursor:pointer;font-family:inherit;">💤 ${esc(nf)}：いらない（連絡あり）</button>` : `<button onclick="openCorrection('${esc(nf)}','${date}')" style="font-size:12px;padding:5px 10px;border:1.5px dashed #b9c6d8;border-radius:8px;background:white;color:#35598c;cursor:pointer;font-weight:700;font-family:inherit;">＋ ${esc(nf)}</button>`).join('')}</div>
         </div>
       </td>
     </tr>` : ''}</tbody>
@@ -4139,6 +4140,7 @@ function saveCorrection() {
     specialItems: prev.specialItems || {},
     savedAt: new Date().toISOString(), corrected: true
   };
+  delete entry.none;   // 「いらない」のあと、相談して頼むことになった日
   if (nv('mc-ltr') || nv('mc-dtr')) entry.trial = { lunch: nv('mc-ltr'), dinner: nv('mc-dtr') }; else delete entry.trial;
   if ((entry.trial?.lunch||0) > lT(entry) || (entry.trial?.dinner||0) > dT(entry)) { toast('体験利用の数が、注文数より多くなっています','ng'); return; }
   if (lT(entry)+dT(entry)===0) {
