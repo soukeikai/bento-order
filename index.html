@@ -986,12 +986,14 @@
     <div class="card">
       <h3 style="margin-bottom:6px;">🍱 サヴァのお弁当お休み日</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.7;">年末年始・行事など、サヴァがお弁当を作らない日。この日は注文フォームから送れず、定期の数も出ません。「そろったお知らせ」と自動印刷もお休みです。</div>
+      <div style="font-size:12px;color:var(--muted);margin:-4px 0 10px;line-height:1.7;">朝8時のリマインド：ふだんの平日は「注文は9時まで」、お休み日は「今日はお休み」。土日・祝日と「連休」にした日は送りません。</div>
       <div id="closed-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
         <input type="date" id="closed-from" style="border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;">
         <span style="font-size:12px;color:var(--muted);">〜</span>
         <input type="date" id="closed-to" title="1日だけなら空のまま" style="border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;">
         <input type="text" id="closed-note" placeholder="理由（例：年末年始）" style="width:160px;border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;font-family:inherit;">
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;" title="GW・年末年始など。チェックすると、その日は朝8時のリマインドも送りません"><input type="checkbox" id="closed-quiet"> 連休（朝のお知らせもなし）</label>
         <button class="btn btn-success btn-sm" onclick="addClosedDays()">＋ 追加</button>
       </div>
     </div>
@@ -1940,6 +1942,8 @@ const savePersonalDeadline= d => { DB.personal_deadline = d; dbRef('settings/per
 const getClosedDays = () => DB.closed_days || {};
 const isClosedDay = d => !!(d && getClosedDays()[d] !== undefined);
 const closedNote = d => getClosedDays()[d] || 'お休み';
+// 連休（GW・年末年始など）にした日は、朝のリマインドも送らない
+const isQuietDay = d => !!(DB.closed_quiet || {})[d];
 const getGasUrl  = () => DB.gas_url || '';
 const saveGasUrl = url => { DB.gas_url = url; dbRef('settings/gas_url').set(url); };
 const getPersonalSchedules= () => DB.personal_schedules || {};
@@ -2000,6 +2004,7 @@ function initFirebase() {
     DB.personal_deadline= s.personal_deadline|| { day: 25 };
     DB.gas_url          = s.gas_url          || '';
     DB.closed_days      = s.closed_days      || {};
+    DB.closed_quiet     = s.closed_quiet     || {};
     loaded.settings = true;
     tryReady();
     if (wasReady) {
@@ -3314,7 +3319,7 @@ function renderClosedDays() {
   const el = document.getElementById('closed-list'); if (!el) return;
   const today = getTodayStr();
   const ds = Object.keys(getClosedDays()).filter(d => d >= today).sort();
-  el.innerHTML = ds.length ? ds.map(d => `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f6e1dc;color:#b8473a;padding:4px 6px 4px 10px;border-radius:6px;">🍱 ${fmtDate(d)}　${esc(closedNote(d))}<button onclick="removeClosedDay('${d}')" aria-label="${d}のお休みを取り消す" style="border:none;background:none;color:inherit;cursor:pointer;font-size:14px;padding:0 4px;">✕</button></span>`).join('')
+  el.innerHTML = ds.length ? ds.map(d => `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f6e1dc;color:#b8473a;padding:4px 6px 4px 10px;border-radius:6px;">${isQuietDay(d)?'🔕':'🍱'} ${fmtDate(d)}　${esc(closedNote(d))}${isQuietDay(d)?'（連休）':''}<button onclick="removeClosedDay('${d}')" aria-label="${d}のお休みを取り消す" style="border:none;background:none;color:inherit;cursor:pointer;font-size:14px;padding:0 4px;">✕</button></span>`).join('')
     : '<span style="font-size:12px;color:var(--muted);">これからのお休み日はありません</span>';
 }
 function addClosedDays() {
@@ -3327,7 +3332,14 @@ function addClosedDays() {
   const had = days.filter(d => { const o = getOrders()[d]; return o && Object.values(o).some(e => e && (e.lunch || e.dinner)); });
   if (had.length && !confirm(`${had.map(fmtDate).join('、')} は、もう注文が届いています。\nお休みにしても届いた注文は消えません（調理表には残ります）。続けますか？`)) return;
   if (!DB.closed_days) DB.closed_days = {};
-  days.forEach(d => { DB.closed_days[d] = note; dbRef('settings/closed_days/' + d).set(note); });
+  const quiet = document.getElementById('closed-quiet').checked;
+  if (!DB.closed_quiet) DB.closed_quiet = {};
+  days.forEach(d => {
+    DB.closed_days[d] = note; dbRef('settings/closed_days/' + d).set(note);
+    if (quiet) { DB.closed_quiet[d] = true; dbRef('settings/closed_quiet/' + d).set(true); }
+    else if (DB.closed_quiet[d]) { delete DB.closed_quiet[d]; dbRef('settings/closed_quiet/' + d).remove(); }
+  });
+  document.getElementById('closed-quiet').checked = false;
   ['closed-from','closed-to','closed-note'].forEach(id => document.getElementById(id).value = '');
   const span = from === to ? fmtDate(from) : `${fmtDate(from)}〜${fmtDate(to)}`;
   notifySlack(`🍱【サヴァのお弁当 お休みのお知らせ】\n${span} は、サヴァのお弁当はお休みです（${note}）。\nこの日の注文はいりません。定期の分も自動でお休みになります。`);
@@ -3336,6 +3348,7 @@ function addClosedDays() {
 function removeClosedDay(d) {
   if (!confirm(`${fmtDate(d)} のお休みを取り消しますか？`)) return;
   delete DB.closed_days[d]; dbRef('settings/closed_days/' + d).remove();
+  if (DB.closed_quiet?.[d]) { delete DB.closed_quiet[d]; dbRef('settings/closed_quiet/' + d).remove(); }
   notifySlack(`🍱【お休みの取り消し】${fmtDate(d)} は、サヴァのお弁当あります！いつもどおり注文してください。`);
   renderClosedDays(); renderAdmin(); updateOrderGuide();
 }
