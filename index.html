@@ -3329,11 +3329,14 @@ function addClosedDays() {
   if (!DB.closed_days) DB.closed_days = {};
   days.forEach(d => { DB.closed_days[d] = note; dbRef('settings/closed_days/' + d).set(note); });
   ['closed-from','closed-to','closed-note'].forEach(id => document.getElementById(id).value = '');
+  const span = from === to ? fmtDate(from) : `${fmtDate(from)}〜${fmtDate(to)}`;
+  notifySlack(`🍱【サヴァのお弁当 お休みのお知らせ】\n${span} は、サヴァのお弁当はお休みです（${note}）。\nこの日の注文はいりません。定期の分も自動でお休みになります。`);
   toast(`${days.length}日をお休みにしました ✓`, 'ok'); renderClosedDays(); renderAdmin(); updateOrderGuide();
 }
 function removeClosedDay(d) {
   if (!confirm(`${fmtDate(d)} のお休みを取り消しますか？`)) return;
   delete DB.closed_days[d]; dbRef('settings/closed_days/' + d).remove();
+  notifySlack(`🍱【お休みの取り消し】${fmtDate(d)} は、サヴァのお弁当あります！いつもどおり注文してください。`);
   renderClosedDays(); renderAdmin(); updateOrderGuide();
 }
 function renderClosedBanner() {
