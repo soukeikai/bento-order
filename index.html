@@ -3238,6 +3238,8 @@ function submitNone() {
   const orders = getOrders(); if (!orders[date]) orders[date] = {};
   orders[date][f] = entry;
   dbRef('orders/' + date + '/' + f).set(entry);
+  // 材料の発注に間に合うように、その都度お弁当チャンネルへ知らせる
+  notifySlack(`💤【お弁当いらない】${fmtDate(date)}（${'日月火水木金土'[new Date(date+'T00:00:00').getDay()]}）\n${f} は、この日のお弁当はいりません。\n材料の発注のときに、ご確認ください。`);
   toast(`${fmtDate(date)} は「いらない」で送りました ✓`, 'ok');
   checkAllIn(date);
   renderHistory(); renderAdmin(); updateOrderGuide();
